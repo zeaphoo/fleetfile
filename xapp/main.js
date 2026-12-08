@@ -1,5 +1,6 @@
 const { app, BrowserWindow, shell, ipcMain, clipboard } = require("electron");
 const { spawn } = require("child_process");
+const fs = require("fs");
 const path = require("path");
 const http = require("http");
 const { pathToFileURL, fileURLToPath } = require("url");
@@ -68,12 +69,18 @@ ipcMain.handle("clipboard:read-files", () => {
   return parseClipboardFileList(raw);
 });
 
+const BINARY_NAME = process.platform === "win32" ? "fleetfile.exe" : "fleetfile";
+
 function getServerBinaryPath() {
   if (app.isPackaged) {
-    const ext = process.platform === "win32" ? ".exe" : "";
-    return path.join(process.resourcesPath, "bin", `fleetfile-server${ext}`);
+    return path.join(process.resourcesPath, "bin", BINARY_NAME);
   }
-  return path.join(__dirname, "..", "target", "debug", "fleetfile-server");
+  // Dev: prefer the debug build, fall back to the release build.
+  const candidates = [
+    path.join(__dirname, "..", "target", "debug", BINARY_NAME),
+    path.join(__dirname, "..", "target", "release", BINARY_NAME),
+  ];
+  return candidates.find((candidate) => fs.existsSync(candidate)) || candidates[0];
 }
 
 function getWebDir() {
@@ -83,18 +90,29 @@ function getWebDir() {
   return path.join(__dirname, "..", "web", "dist");
 }
 
+function getDataDir() {
+  const dir = path.join(app.getPath("userData"), "data");
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
 function startServer() {
   const binPath = getServerBinaryPath();
   const webDir = getWebDir();
 
-  serverProcess = spawn(binPath, [], {
-    env: {
-      ...process.env,
-      FLEETFILE_PORT: String(SERVER_PORT),
-      FLEETFILE_WEB_DIR: webDir,
+  serverProcess = spawn(
+    binPath,
+    [
+      "--hostname", "127.0.0.1",
+      "--port", String(SERVER_PORT),
+      "--web-dir", webDir,
+      "--data-dir", getDataDir(),
+      "--exit-on-stdin-eof",
+    ],
+    {
+      stdio: ["pipe", "pipe", "pipe"],
     },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+  );
 
   serverProcess.stdout.on("data", (data) => {
     console.log(`[server] ${data.toString().trim()}`);
@@ -102,6 +120,11 @@ function startServer() {
 
   serverProcess.stderr.on("data", (data) => {
     console.error(`[server] ${data.toString().trim()}`);
+  });
+
+  serverProcess.on("error", (error) => {
+    console.error(`Failed to start ${binPath}:`, error);
+    serverProcess = null;
   });
 
   serverProcess.on("exit", (code) => {
@@ -114,7 +137,7 @@ function waitForServer(maxRetries = 50, interval = 200) {
   return new Promise((resolve, reject) => {
     let attempts = 0;
     const check = () => {
-      const req = http.get(`http://127.0.0.1:${SERVER_PORT}/api/drives`, (res) => {
+      const req = http.get(`http://127.0.0.1:${SERVER_PORT}/api/health`, (res) => {
         res.resume();
         resolve();
       });
@@ -133,6 +156,12 @@ function waitForServer(maxRetries = 50, interval = 200) {
 
 function killServer() {
   if (serverProcess) {
+    // Closing stdin triggers the server's --exit-on-stdin-eof shutdown.
+    try {
+      serverProcess.stdin.end();
+    } catch {
+      /* already gone */
+    }
     serverProcess.kill("SIGTERM");
     serverProcess = null;
   }

@@ -3,12 +3,18 @@
   "private": true,
   "version": "0.1.0",
   "scripts": {
-    "dev:server": "cargo run -p fleetfile-server",
+    "dev:server": "cargo run -p fleetfile",
     "dev:web": "cd web && pnpm dev",
-    "dev:app": "cd app && pnpm start",
+    "dev:app": "cd app && cargo tauri dev",
+    "dev:xapp": "cd xapp && pnpm start",
     "build:web": "cd web && pnpm build",
-    "build:server": "cargo build -p fleetfile-server --release",
-    "build:app": "cd app && pnpm build",
-    "build": "pnpm build:web && pnpm build:server && pnpm build:app"
+    "build:server": "cargo build -p fleetfile --release",
+    "build:app": "cd app && cargo tauri build",
+    "build:xapp": "cd xapp && pnpm build",
+    "package": "./scripts/package-desktop.sh",
+    "package:linux": "./scripts/package-linux-app.sh",
+    "package:mac": "./scripts/package-mac.sh",
+    "package:windows": "./scripts/package-windows.sh",
+    "check:version": "./scripts/check-desktop-version.sh"
   }
 }

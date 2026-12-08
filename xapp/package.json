@@ -1,0 +1,51 @@
+{
+  "name": "fleetfile-xapp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Legacy Electron shell for FleetFile (kept for comparison; the Tauri shell lives in app/)",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "prepare:resources": "node scripts/prepare-resources.mjs",
+    "build": "node scripts/prepare-resources.mjs && electron-builder"
+  },
+  "build": {
+    "appId": "app.fleetfile.xapp",
+    "productName": "FleetFileXApp",
+    "directories": {
+      "output": "dist"
+    },
+    "files": ["main.js", "preload.js", "icons/**"],
+    "extraResources": [
+      {
+        "from": "../web/dist",
+        "to": "web"
+      },
+      {
+        "from": "bin",
+        "to": "bin"
+      }
+    ],
+    "linux": {
+      "target": ["AppImage", "deb"],
+      "category": "Utility",
+      "icon": "icons/icon.png",
+      "desktop": {
+        "entry": {
+          "Name": "FleetFileXApp",
+          "Comment": "FleetFile legacy Electron shell"
+        }
+      }
+    },
+    "deb": {
+      "depends": ["libgtk-3-0", "libnotify4", "libnss3", "libxss1", "libxtst6", "xdg-utils", "libatspi2.0-0", "libsecret-1-0"]
+    },
+    "mac": { "target": ["dmg"], "icon": "icons/icon.icns", "category": "public.app-category.utilities" },
+    "win": { "target": ["nsis"], "icon": "icons/icon.ico" }
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^25.0.0"
+  }
+}

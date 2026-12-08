@@ -605,6 +605,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "fleetfile"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "data-encoding",
+ "fleetfile-core",
+ "futures-util",
+ "notify",
+ "portable-pty",
+ "serde",
+ "serde_json",
+ "serial2",
+ "sqlx",
+ "tokio",
+ "tower-http",
+]
+
+[[package]]
 name = "fleetfile-core"
 version = "0.1.0"
 dependencies = [
@@ -626,24 +644,6 @@ dependencies = [
  "trash",
  "xz2",
  "zip",
-]
-
-[[package]]
-name = "fleetfile-server"
-version = "0.1.0"
-dependencies = [
- "axum",
- "data-encoding",
- "fleetfile-core",
- "futures-util",
- "notify",
- "portable-pty",
- "serde",
- "serde_json",
- "serial2",
- "sqlx",
- "tokio",
- "tower-http",
 ]
 
 [[package]]

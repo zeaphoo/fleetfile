@@ -1,0 +1,108 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '22.20.0'
+
+jobs:
+  rust:
+    name: Rust workspace
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ubuntu-22.04
+          workspaces: |
+            . -> target
+            app -> target
+      - name: Check formatting
+        run: |
+          cargo fmt --all -- --check
+          cargo fmt --manifest-path app/Cargo.toml -- --check
+      - name: Test workspace
+        run: cargo test --workspace
+
+  desktop-shell:
+    name: Desktop shell (${{ matrix.label }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            label: linux
+          - os: windows-2022
+            label: windows
+          - os: macos-15
+            label: macos
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.os }}-app
+          workspaces: |
+            . -> target
+            app -> target
+      - name: Install Tauri system dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev \
+            libgtk-3-dev libxdo-dev patchelf file
+      - name: Check and test
+        # `run` defaults to pwsh on the Windows runner, which continues after a
+        # failed command.
+        shell: bash
+        run: |
+          cargo check -p fleetfile
+          cargo test --manifest-path app/Cargo.toml
+
+  ui:
+    name: Web UI
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Install
+        run: cd web && pnpm install --frozen-lockfile
+      - name: Build
+        run: cd web && pnpm build
+
+  scripts:
+    name: Scripts and versions
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Version manifests agree
+        run: ./scripts/check-desktop-version.sh
+      - name: Shell syntax
+        run: bash -n scripts/*.sh
+      - name: Node syntax
+        run: |
+          for file in xapp/main.js xapp/preload.js xapp/scripts/*.mjs; do
+            node --check "$file"
+          done

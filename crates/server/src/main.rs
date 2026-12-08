@@ -1,17 +1,21 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::io::Read as _;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 use axum::{
-    Router,
     body::Body,
-    extract::{Query, State, WebSocketUpgrade, ws::{Message, WebSocket}},
-    http::{StatusCode, header},
+    extract::{
+        ws::{Message, WebSocket},
+        Query, State, WebSocketUpgrade,
+    },
+    http::{header, StatusCode},
     response::{IntoResponse, Json},
     routing::{get, post, put},
+    Router,
 };
 use fleetfile_core::{ConflictInfo, DriveInfo, Entry, TextFile, UserDirs};
 use futures_util::{SinkExt, StreamExt};
@@ -40,6 +44,8 @@ struct AppState {
     pty_hub: pty::PtyHub,
     /// Persistent preferences (per-folder view settings, folder colors).
     prefs: Arc<settings::SettingsStore>,
+    /// Renderer heartbeats: `client` label -> last beat.
+    heartbeats: Arc<Mutex<HashMap<String, Instant>>>,
 }
 
 struct WatchHub {
@@ -50,14 +56,13 @@ struct WatchHub {
 impl WatchHub {
     fn new(events: EventTx) -> Self {
         let (evt_tx, mut evt_rx) = tokio::sync::mpsc::unbounded_channel::<notify::Event>();
-        let watcher = notify::recommended_watcher(
-            move |res: Result<notify::Event, notify::Error>| {
+        let watcher =
+            notify::recommended_watcher(move |res: Result<notify::Event, notify::Error>| {
                 if let Ok(ev) = res {
                     let _ = evt_tx.send(ev);
                 }
-            },
-        )
-        .expect("failed to create file watcher");
+            })
+            .expect("failed to create file watcher");
 
         // Debounced relay: one dir-changed event per directory per ~250ms window.
         let fwd = events.clone();
@@ -126,9 +131,7 @@ impl WatchHub {
 }
 
 fn normalize_path(p: &str) -> String {
-    p.replace('\\', "/")
-        .trim_end_matches('/')
-        .to_string()
+    p.replace('\\', "/").trim_end_matches('/').to_string()
 }
 
 fn next_op_id(state: &AppState) -> String {
@@ -263,7 +266,9 @@ type AppResult = Result<Json<serde_json::Value>, (StatusCode, Json<ErrorResponse
 fn err(e: impl std::fmt::Display) -> (StatusCode, Json<ErrorResponse>) {
     (
         StatusCode::INTERNAL_SERVER_ERROR,
-        Json(ErrorResponse { error: e.to_string() }),
+        Json(ErrorResponse {
+            error: e.to_string(),
+        }),
     )
 }
 
@@ -361,7 +366,9 @@ fn with_borrowed<R>(
 
 // ── REST handlers ──────────────────────────────────────────────────────────
 
-async fn read_dir(Query(q): Query<PathQuery>) -> Result<Json<Vec<Entry>>, (StatusCode, Json<ErrorResponse>)> {
+async fn read_dir(
+    Query(q): Query<PathQuery>,
+) -> Result<Json<Vec<Entry>>, (StatusCode, Json<ErrorResponse>)> {
     fleetfile_core::read_dir(&q.path).map(Json).map_err(err)
 }
 
@@ -431,7 +438,9 @@ async fn create_dir(Json(req): Json<CreateRequest>) -> AppResult {
     Ok(Json(serde_json::json!(null)))
 }
 
-async fn check_conflicts(Json(req): Json<ConflictRequest>) -> Result<Json<Vec<ConflictInfo>>, (StatusCode, Json<ErrorResponse>)> {
+async fn check_conflicts(
+    Json(req): Json<ConflictRequest>,
+) -> Result<Json<Vec<ConflictInfo>>, (StatusCode, Json<ErrorResponse>)> {
     let sources = req.sources;
     let destination_dir = req.destination_dir;
     tokio::task::spawn_blocking(move || fleetfile_core::check_conflicts(&sources, &destination_dir))
@@ -441,7 +450,9 @@ async fn check_conflicts(Json(req): Json<ConflictRequest>) -> Result<Json<Vec<Co
         .map_err(err)
 }
 
-async fn get_rename_destination(Json(req): Json<RenameDestRequest>) -> Result<Json<String>, (StatusCode, Json<ErrorResponse>)> {
+async fn get_rename_destination(
+    Json(req): Json<RenameDestRequest>,
+) -> Result<Json<String>, (StatusCode, Json<ErrorResponse>)> {
     let destination_dir = req.destination_dir;
     let file_name = req.file_name;
     tokio::task::spawn_blocking(move || {
@@ -453,7 +464,9 @@ async fn get_rename_destination(Json(req): Json<RenameDestRequest>) -> Result<Js
     .map_err(err)
 }
 
-async fn read_text_file(Query(q): Query<PathQuery>) -> Result<Json<TextFile>, (StatusCode, Json<ErrorResponse>)> {
+async fn read_text_file(
+    Query(q): Query<PathQuery>,
+) -> Result<Json<TextFile>, (StatusCode, Json<ErrorResponse>)> {
     let path = q.path;
     tokio::task::spawn_blocking(move || fleetfile_core::read_text_file(&path))
         .await
@@ -462,7 +475,9 @@ async fn read_text_file(Query(q): Query<PathQuery>) -> Result<Json<TextFile>, (S
         .map_err(err)
 }
 
-async fn get_properties(Query(q): Query<PathQuery>) -> Result<Json<fleetfile_core::FileProperties>, (StatusCode, Json<ErrorResponse>)> {
+async fn get_properties(
+    Query(q): Query<PathQuery>,
+) -> Result<Json<fleetfile_core::FileProperties>, (StatusCode, Json<ErrorResponse>)> {
     let path = q.path;
     tokio::task::spawn_blocking(move || fleetfile_core::get_properties(&path))
         .await
@@ -471,7 +486,9 @@ async fn get_properties(Query(q): Query<PathQuery>) -> Result<Json<fleetfile_cor
         .map_err(err)
 }
 
-async fn search_files(Query(q): Query<SearchRequest>) -> Result<Json<Vec<Entry>>, (StatusCode, Json<ErrorResponse>)> {
+async fn search_files(
+    Query(q): Query<SearchRequest>,
+) -> Result<Json<Vec<Entry>>, (StatusCode, Json<ErrorResponse>)> {
     let path = q.path;
     let query = q.q;
     let limit = q.limit.unwrap_or(200);
@@ -482,7 +499,8 @@ async fn search_files(Query(q): Query<SearchRequest>) -> Result<Json<Vec<Entry>>
         .map_err(err)
 }
 
-async fn list_trash() -> Result<Json<Vec<fleetfile_core::TrashItemInfo>>, (StatusCode, Json<ErrorResponse>)> {
+async fn list_trash(
+) -> Result<Json<Vec<fleetfile_core::TrashItemInfo>>, (StatusCode, Json<ErrorResponse>)> {
     tokio::task::spawn_blocking(fleetfile_core::list_trash)
         .await
         .map_err(|e| err(e))?
@@ -534,11 +552,7 @@ async fn thumbnail(
         .await
         .map_err(|e| err(e))?
         .map_err(err)?;
-    Ok((
-        StatusCode::OK,
-        [(header::CONTENT_TYPE, "image/png")],
-        bytes,
-    ))
+    Ok((StatusCode::OK, [(header::CONTENT_TYPE, "image/png")], bytes))
 }
 
 async fn bulk_rename(
@@ -548,13 +562,11 @@ async fn bulk_rename(
     let files = req.files;
     let rules = req.rules;
     let dry_run = req.dry_run.unwrap_or(false);
-    tokio::task::spawn_blocking(move || {
-        fleetfile_core::bulk_rename(&dir, &files, &rules, dry_run)
-    })
-    .await
-    .map_err(|e| err(e))?
-    .map(Json)
-    .map_err(err)
+    tokio::task::spawn_blocking(move || fleetfile_core::bulk_rename(&dir, &files, &rules, dry_run))
+        .await
+        .map_err(|e| err(e))?
+        .map(Json)
+        .map_err(err)
 }
 
 async fn write_text(Json(req): Json<WriteTextRequest>) -> AppResult {
@@ -567,11 +579,15 @@ async fn write_text(Json(req): Json<WriteTextRequest>) -> AppResult {
     Ok(Json(serde_json::json!(null)))
 }
 
-async fn list_templates() -> Result<Json<Vec<fleetfile_core::FileTemplate>>, (StatusCode, Json<ErrorResponse>)> {
+async fn list_templates(
+) -> Result<Json<Vec<fleetfile_core::FileTemplate>>, (StatusCode, Json<ErrorResponse>)> {
     Ok(Json(fleetfile_core::list_templates()))
 }
 
-async fn compress_files(State(state): State<AppState>, Json(req): Json<CompressRequest>) -> AppResult {
+async fn compress_files(
+    State(state): State<AppState>,
+    Json(req): Json<CompressRequest>,
+) -> AppResult {
     let sources = req.sources;
     let destination = req.destination;
     let format = req.format;
@@ -586,7 +602,10 @@ async fn compress_files(State(state): State<AppState>, Json(req): Json<CompressR
     .await
 }
 
-async fn extract_archive(State(state): State<AppState>, Json(req): Json<ExtractRequest>) -> AppResult {
+async fn extract_archive(
+    State(state): State<AppState>,
+    Json(req): Json<ExtractRequest>,
+) -> AppResult {
     let archive = req.archive;
     let destination = req.destination;
     let password = req.password;
@@ -702,7 +721,9 @@ struct FolderColorRequest {
 
 async fn get_preferences(State(state): State<AppState>) -> AppResult {
     let data = state.prefs.snapshot().await.map_err(err)?;
-    Ok(Json(serde_json::to_value(data).unwrap_or_else(|_| json!({}))))
+    Ok(Json(
+        serde_json::to_value(data).unwrap_or_else(|_| json!({})),
+    ))
 }
 
 async fn put_folder_view(
@@ -722,7 +743,9 @@ async fn put_folder_view(
         )
         .await
         .map_err(err)?;
-    Ok(Json(serde_json::to_value(merged).unwrap_or_else(|_| json!({}))))
+    Ok(Json(
+        serde_json::to_value(merged).unwrap_or_else(|_| json!({})),
+    ))
 }
 
 async fn delete_folder_view(
@@ -757,10 +780,7 @@ async fn delete_folder_color(
     Ok(Json(json!(null)))
 }
 
-async fn pty_ws_handler(
-    ws: WebSocketUpgrade,
-    State(state): State<AppState>,
-) -> impl IntoResponse {
+async fn pty_ws_handler(ws: WebSocketUpgrade, State(state): State<AppState>) -> impl IntoResponse {
     ws.on_upgrade(move |socket| handle_pty_socket(socket, state))
 }
 
@@ -783,7 +803,12 @@ async fn handle_pty_socket(socket: WebSocket, state: AppState) {
             Message::Text(text) => {
                 if let Ok(cmd) = serde_json::from_str::<pty::PtyMsg>(&text) {
                     match cmd {
-                        pty::PtyMsg::Spawn { id, cwd, cols, rows } => {
+                        pty::PtyMsg::Spawn {
+                            id,
+                            cwd,
+                            cols,
+                            rows,
+                        } => {
                             hub.spawn(&id, &cwd, cols, rows, out_tx.clone());
                             spawned.push(id);
                         }
@@ -908,17 +933,225 @@ async fn handle_socket(socket: WebSocket, state: AppState) {
     send_task.abort();
 }
 
+// ── Desktop shell integration ──────────────────────────────────────────────
+//
+// The desktop shell (`app/`, Tauri) supervises this process:
+//   * stdout lines prefixed with `fleetfile: ` are lifecycle events;
+//   * `GET /api/health` proves the port belongs to FleetFile (never load a
+//     foreign page);
+//   * `/api/desktop/alive` feeds the renderer watchdog.
+
+/// UI file count, published by `/api/health` so the shell can tell an empty
+/// `--web-dir` from a real one.
+static ASSET_FILES: OnceLock<usize> = OnceLock::new();
+
+fn asset_files() -> usize {
+    ASSET_FILES.get().copied().unwrap_or(0)
+}
+
+fn count_asset_files(dir: &Path) -> usize {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return 0;
+    };
+    let mut count = 0;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        match entry.file_type() {
+            Ok(kind) if kind.is_dir() => count += count_asset_files(&path),
+            Ok(kind) if kind.is_file() => count += 1,
+            _ => {}
+        }
+    }
+    count
+}
+
+async fn health() -> Json<serde_json::Value> {
+    Json(json!({
+        "ok": true,
+        "name": "fleetfile",
+        "version": env!("CARGO_PKG_VERSION"),
+        "assets": { "source": "disk", "files": asset_files() },
+    }))
+}
+
+#[derive(Deserialize)]
+struct AliveQuery {
+    client: Option<String>,
+}
+
+fn alive_client(query: AliveQuery) -> String {
+    query
+        .client
+        .filter(|client| !client.is_empty())
+        .unwrap_or_else(|| "main".to_string())
+}
+
+/// Renderer heartbeat: the shell injects a 1 Hz POST from the main window and
+/// rebuilds the window when the age stops advancing.
+async fn desktop_alive_post(
+    State(state): State<AppState>,
+    Query(query): Query<AliveQuery>,
+) -> Json<serde_json::Value> {
+    let client = alive_client(query);
+    if let Ok(mut beats) = state.heartbeats.lock() {
+        beats.insert(client.clone(), Instant::now());
+    }
+    Json(json!({ "client": client, "alive": true, "ageMs": 0 }))
+}
+
+async fn desktop_alive(
+    State(state): State<AppState>,
+    Query(query): Query<AliveQuery>,
+) -> Json<serde_json::Value> {
+    let client = alive_client(query);
+    let age = state
+        .heartbeats
+        .lock()
+        .ok()
+        .and_then(|beats| beats.get(&client).map(|at| at.elapsed().as_millis() as u64));
+    Json(json!({ "client": client, "alive": age.is_some(), "ageMs": age }))
+}
+
 // ── Main ───────────────────────────────────────────────────────────────────
+
+/// Lifecycle event prefix consumed by the desktop shell.
+const EVENT_PREFIX: &str = "fleetfile: ";
+const DEFAULT_PORT: u16 = 3380;
+
+fn event(line: impl std::fmt::Display) {
+    println!("{EVENT_PREFIX}{line}");
+}
+
+struct Options {
+    hostname: String,
+    port: u16,
+    web_dir: PathBuf,
+    data_dir: Option<PathBuf>,
+    exit_on_stdin_eof: bool,
+}
+
+fn usage() -> String {
+    format!(
+        "FleetFile {version}
+
+用法: fleetfile [选项]
+
+选项:
+  --hostname <addr>      监听地址（默认 127.0.0.1）
+  --port <port>          监听端口（默认 $FLEETFILE_PORT 或 {DEFAULT_PORT}）
+  --web-dir <path>       Web UI 目录（默认 $FLEETFILE_WEB_DIR 或 web/dist）
+  --data-dir <path>      偏好数据库目录（默认 $FLEETFILE_DATA_DIR 或 ~/.fleetfile）
+  --exit-on-stdin-eof    stdin 关闭时优雅退出（桌面壳用）
+  -h, --help             显示帮助
+  -V, --version          显示版本",
+        version = env!("CARGO_PKG_VERSION")
+    )
+}
+
+/// `Ok(None)` means `--help`/`--version` already printed and the process
+/// should exit successfully.
+fn parse_options() -> Result<Option<Options>, String> {
+    let mut hostname = String::from("127.0.0.1");
+    let mut port = std::env::var("FLEETFILE_PORT")
+        .ok()
+        .and_then(|raw| raw.parse::<u16>().ok())
+        .unwrap_or(DEFAULT_PORT);
+    let mut web_dir = std::env::var("FLEETFILE_WEB_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| PathBuf::from("web/dist"));
+    let mut data_dir: Option<PathBuf> = None;
+    let mut exit_on_stdin_eof = false;
+
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
+        let mut value = |name: &str| -> Result<String, String> {
+            args.next().ok_or_else(|| format!("{name} 缺少参数值"))
+        };
+        match arg.as_str() {
+            "--hostname" => hostname = value("--hostname")?,
+            "--port" => {
+                let raw = value("--port")?;
+                port = raw
+                    .parse()
+                    .map_err(|_| format!("端口非法：{raw}（需要 0-65535 的整数）"))?;
+            }
+            "--web-dir" => web_dir = PathBuf::from(value("--web-dir")?),
+            "--data-dir" => data_dir = Some(PathBuf::from(value("--data-dir")?)),
+            "--exit-on-stdin-eof" => exit_on_stdin_eof = true,
+            "-h" | "--help" => {
+                print!("{}", usage());
+                return Ok(None);
+            }
+            "-V" | "--version" => {
+                println!("{}", env!("CARGO_PKG_VERSION"));
+                return Ok(None);
+            }
+            other => return Err(format!("未知参数：{other}")),
+        }
+    }
+
+    Ok(Some(Options {
+        hostname,
+        port,
+        web_dir,
+        data_dir,
+        exit_on_stdin_eof,
+    }))
+}
+
+fn resolve_addr(hostname: &str, port: u16) -> Result<SocketAddr, String> {
+    if let Ok(ip) = hostname.parse::<std::net::IpAddr>() {
+        return Ok(SocketAddr::new(ip, port));
+    }
+    use std::net::ToSocketAddrs;
+    (hostname, port)
+        .to_socket_addrs()
+        .map_err(|error| error.to_string())?
+        .next()
+        .ok_or_else(|| "无法解析监听地址".to_string())
+}
+
+/// The shell keeps our stdin open; EOF means the shell exited (including a
+/// crash), so we shut down instead of leaking a detached server.
+fn spawn_stdin_watch(tx: tokio::sync::oneshot::Sender<()>) {
+    std::thread::spawn(move || {
+        let mut buffer = [0u8; 256];
+        let mut stdin = std::io::stdin();
+        loop {
+            match stdin.read(&mut buffer) {
+                Ok(0) => break,
+                Ok(_) => continue,
+                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(_) => break,
+            }
+        }
+        let _ = tx.send(());
+    });
+}
 
 #[tokio::main]
 async fn main() {
-    let port: u16 = std::env::var("FLEETFILE_PORT")
-        .ok()
-        .and_then(|p| p.parse().ok())
-        .unwrap_or(3380);
+    let options = match parse_options() {
+        Ok(Some(options)) => options,
+        Ok(None) => return,
+        Err(error) => {
+            eprintln!("{error}\n\n{}", usage());
+            std::process::exit(2);
+        }
+    };
 
-    let static_dir = std::env::var("FLEETFILE_WEB_DIR")
-        .unwrap_or_else(|_| "web/dist".to_string());
+    if let Some(dir) = options.data_dir.as_ref() {
+        // Preferences follow the shell's app-data directory.
+        std::env::set_var("FLEETFILE_DATA_DIR", dir);
+    }
+
+    let static_dir = options.web_dir.clone();
+    let _ = ASSET_FILES.set(count_asset_files(&static_dir));
+    event(format!(
+        "assets source=disk files={} dir={}",
+        asset_files(),
+        static_dir.display()
+    ));
 
     let (events, _) = tokio::sync::broadcast::channel::<String>(512);
     let prefs = settings::SettingsStore::new(&settings::default_preferences_path())
@@ -931,9 +1164,15 @@ async fn main() {
         op_counter: Arc::new(AtomicU64::new(0)),
         pty_hub: pty::PtyHub::default(),
         prefs: Arc::new(prefs),
+        heartbeats: Arc::new(Mutex::new(HashMap::new())),
     };
 
     let api = Router::new()
+        .route("/health", get(health))
+        .route(
+            "/desktop/alive",
+            get(desktop_alive).post(desktop_alive_post),
+        )
         .route("/read-dir", get(read_dir))
         .route("/drives", get(list_drives))
         .route("/user-dirs", get(user_dirs))
@@ -944,8 +1183,14 @@ async fn main() {
         .route("/archive-info", get(archive_info))
         .route("/7z-status", get(sevenz_status))
         .route("/preferences", get(get_preferences))
-        .route("/preferences/folder-view", put(put_folder_view).delete(delete_folder_view))
-        .route("/preferences/folder-color", put(put_folder_color).delete(delete_folder_color))
+        .route(
+            "/preferences/folder-view",
+            put(put_folder_view).delete(delete_folder_view),
+        )
+        .route(
+            "/preferences/folder-color",
+            put(put_folder_color).delete(delete_folder_color),
+        )
         .route("/hash", get(hash_file))
         .route("/office-text", get(office_text))
         .route("/compress", post(compress_files))
@@ -973,19 +1218,57 @@ async fn main() {
         .route("/asset", get(serve_asset))
         .with_state(state);
 
-    let app = Router::new()
-        .nest("/api", api)
-        .fallback_service(
-            ServeDir::new(&static_dir).not_found_service(ServeFile::new(format!(
-                "{}/index.html",
-                static_dir
-            ))),
-        );
+    let app = Router::new().nest("/api", api).fallback_service(
+        ServeDir::new(&static_dir).not_found_service(ServeFile::new(format!(
+            "{}/index.html",
+            static_dir.display()
+        ))),
+    );
 
-    let addr = SocketAddr::from(([127, 0, 0, 1], port));
-    println!("FleetFile server listening on http://{}", addr);
-    let listener = tokio::net::TcpListener::bind(addr)
+    let addr = match resolve_addr(&options.hostname, options.port) {
+        Ok(addr) => addr,
+        Err(error) => {
+            event(format!(
+                "bind-failed addr={}:{} kind=invalid-host",
+                options.hostname, options.port
+            ));
+            eprintln!("监听地址非法：{error}");
+            std::process::exit(1);
+        }
+    };
+
+    let listener = match tokio::net::TcpListener::bind(addr).await {
+        Ok(listener) => listener,
+        Err(error) => {
+            let kind = if error.kind() == std::io::ErrorKind::PermissionDenied {
+                "permission-denied"
+            } else {
+                "address-in-use"
+            };
+            event(format!("bind-failed addr={addr} kind={kind}"));
+            eprintln!("无法监听 {addr}：{error}");
+            std::process::exit(1);
+        }
+    };
+
+    event(format!("listening addr={addr}"));
+
+    let (shutdown_tx, shutdown_rx) = tokio::sync::oneshot::channel::<()>();
+    // The sender must outlive the serve loop: dropping it resolves the
+    // graceful-shutdown future immediately.
+    let _shutdown_tx = if options.exit_on_stdin_eof {
+        spawn_stdin_watch(shutdown_tx);
+        None
+    } else {
+        Some(shutdown_tx)
+    };
+
+    axum::serve(listener, app)
+        .with_graceful_shutdown(async move {
+            let _ = shutdown_rx.await;
+        })
         .await
-        .expect("failed to bind");
-    axum::serve(listener, app).await.expect("server error");
+        .expect("server error");
+
+    event("shutdown");
 }
