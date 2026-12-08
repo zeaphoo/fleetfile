@@ -1,40 +1,76 @@
 #!/usr/bin/env bash
-# 公证并 staple 已签名的 macOS .app / .dmg。
+# 对 scripts/package-mac.sh 的产物做 Apple 公证、钉票与 Gatekeeper 验收。
+#
+# 流程（和 Apple 的推荐顺序一致）：
+#   1. 校验 .app 已用 Developer ID + hardened runtime 签名；
+#   2. 打包 app 的 zip 提交公证，通过后 staple 到 .app；
+#   3. 用钉过票的 .app 重建 dmg，dmg 单独公证并 staple；
+#   4. 挂载 dmg 跑 spctl 验收。
 #
 # 凭据（二选一）：
 #   App Store Connect API key: MAC_NOTARY_API_KEY_ID + MAC_NOTARY_API_ISSUER_ID
-#                              + MAC_NOTARY_API_KEY_P8_BASE64
+#                              + MAC_NOTARY_API_KEY_P8_BASE64（或 _P8 路径）
 #   Apple ID:                  MAC_NOTARY_APPLE_ID + MAC_NOTARY_PASSWORD + MAC_NOTARY_TEAM_ID
-#
-# 用法：./scripts/notarize-mac.sh [dist/mac 目录]
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DIST_DIR="${1:-${DIST_DIR:-$ROOT/dist/mac}}"
+# shellcheck source=./macos-dmg.sh
+source "$ROOT/scripts/macos-dmg.sh"
 
-command -v xcrun >/dev/null 2>&1 || {
-    echo "缺少 xcrun（只能在 macOS 上公证）" >&2
+DIST_DIR="${DIST_DIR:-$ROOT/dist/mac}"
+APP_NAME="FleetFileApp"
+APP="$DIST_DIR/$APP_NAME.app"
+TIMEOUT="${NOTARY_TIMEOUT:-30m}"
+STAPLER_RETRIES="${STAPLER_RETRIES:-4}"
+STAPLER_RETRY_DELAY="${STAPLER_RETRY_DELAY:-20}"
+
+fail() {
+    echo "$*" >&2
     exit 1
 }
 
-ARTIFACTS=()
-while IFS= read -r file; do
-    ARTIFACTS+=("$file")
-done < <(find "$DIST_DIR" -maxdepth 1 \( -name '*.dmg' -o -name '*.app' \) | sort)
+[[ "$(uname -s)" == Darwin ]] || fail "notarize-mac.sh 仅支持 macOS"
+for command in xcrun ditto hdiutil spctl codesign plutil security; do
+    command -v "$command" >/dev/null 2>&1 || fail "缺少命令: $command"
+done
 
-if [[ ${#ARTIFACTS[@]} -eq 0 ]]; then
-    echo "在 $DIST_DIR 找不到 .dmg / .app" >&2
-    exit 1
-fi
+version="$(sed -n 's/^[[:space:]]*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*$/\1/p' "$ROOT/app/tauri.conf.json" | head -n1)"
+case "$(uname -m)" in
+    arm64) MAC_ARCH=arm64 ;;
+    x86_64) MAC_ARCH=x86_64 ;;
+    *) MAC_ARCH="$(uname -m)" ;;
+esac
+
+[[ -d "$APP" ]] || fail "缺少已签名 app：$APP（先执行 scripts/package-mac.sh）"
+codesign --verify --deep --strict "$APP"
+info="$(codesign -dv --verbose=2 "$APP" 2>&1)"
+grep -q 'Authority=Developer ID Application' <<<"$info" || {
+    echo "$info" >&2
+    fail "公证要求 Developer ID Application 签名"
+}
+grep -q 'flags=.*runtime' <<<"$info" || fail "公证要求 hardened runtime"
+echo "$info" | grep -E 'Authority=|flags='
+
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/fleetfile-notarize.XXXXXX")"
+MOUNT="$WORK/mnt"
+mkdir -p "$MOUNT"
+cleanup() {
+    hdiutil detach "$MOUNT" >/dev/null 2>&1 || true
+    rmdir "$MOUNT" 2>/dev/null || true
+    rm -rf "$WORK"
+}
+trap cleanup EXIT
 
 notary_args=()
-if [[ -n "${MAC_NOTARY_API_KEY_ID:-}" && -n "${MAC_NOTARY_API_ISSUER_ID:-}" && -n "${MAC_NOTARY_API_KEY_P8_BASE64:-}" ]]; then
-    key_path="$RUNNER_TEMP/AuthKey_${MAC_NOTARY_API_KEY_ID}.p8"
-    if [[ -z "${RUNNER_TEMP:-}" ]]; then
-        key_path="$(mktemp -t AuthKey_XXXXXX).p8"
+if [[ -n "${MAC_NOTARY_API_KEY_ID:-}" && -n "${MAC_NOTARY_API_ISSUER_ID:-}" ]] \
+    && [[ -n "${MAC_NOTARY_API_KEY_P8:-}" || -n "${MAC_NOTARY_API_KEY_P8_BASE64:-}" ]]; then
+    KEY_FILE="${MAC_NOTARY_API_KEY_P8:-}"
+    if [[ -z "$KEY_FILE" ]]; then
+        KEY_FILE="$WORK/notary-key.p8"
+        (umask 077; printf '%s' "$MAC_NOTARY_API_KEY_P8_BASE64" | base64 -d > "$KEY_FILE")
     fi
-    printf '%s' "$MAC_NOTARY_API_KEY_P8_BASE64" | base64 -d > "$key_path"
-    notary_args=(--key "$key_path" --key-id "$MAC_NOTARY_API_KEY_ID" --issuer "$MAC_NOTARY_API_ISSUER_ID")
+    [[ -s "$KEY_FILE" ]] || fail "公证密钥不存在或为空：$KEY_FILE"
+    notary_args=(--key "$KEY_FILE" --key-id "$MAC_NOTARY_API_KEY_ID" --issuer "$MAC_NOTARY_API_ISSUER_ID")
 elif [[ -n "${MAC_NOTARY_APPLE_ID:-}" && -n "${MAC_NOTARY_PASSWORD:-}" && -n "${MAC_NOTARY_TEAM_ID:-}" ]]; then
     notary_args=(--apple-id "$MAC_NOTARY_APPLE_ID" --password "$MAC_NOTARY_PASSWORD" --team-id "$MAC_NOTARY_TEAM_ID")
 else
@@ -42,24 +78,76 @@ else
     exit 0
 fi
 
-submit() {
-    local path="$1"
-    echo "公证：$path"
-    if [[ "$path" == *.app ]]; then
-        local zip
-        zip="$(mktemp -t notarize).zip"
-        /usr/bin/ditto -c -k --keepParent "$path" "$zip"
-        xcrun notarytool submit "$zip" "${notary_args[@]}" --wait
-        rm -f "$zip"
-    else
-        xcrun notarytool submit "$path" "${notary_args[@]}" --wait
+# stapler 要连 Apple CloudKit 取票据：公证本身成功也可能在取票时因
+# Error 65/68 或 NSURLError -1005（网络中断）失败，只对这些瞬时错误重试。
+stapler_retryable() {
+    local rc="$1" output="$2"
+    if [[ "$rc" -eq 65 || "$rc" -eq 68 ]]; then
+        return 0
     fi
-    xcrun stapler staple "$path"
-    xcrun stapler validate "$path"
+    grep -qiE 'NSURLError|connection (was )?lost|-1005|timed out|network|CloudKit' <<<"$output"
 }
 
-for artifact in "${ARTIFACTS[@]}"; do
-    submit "$artifact"
-done
+stapler_retry() {
+    local action="$1" target="$2"
+    local attempt=1 rc=0 output=""
+    while ((attempt <= STAPLER_RETRIES)); do
+        rc=0
+        output="$(xcrun stapler "$action" "$target" 2>&1)" || rc=$?
+        if ((rc == 0)); then
+            [[ -z "$output" ]] || printf '%s\n' "$output"
+            return 0
+        fi
+        printf 'stapler %s 失败（第 %d/%d 次，rc=%d）：%s\n' \
+            "$action" "$attempt" "$STAPLER_RETRIES" "$rc" "$output" >&2
+        stapler_retryable "$rc" "$output" || return "$rc"
+        ((attempt == STAPLER_RETRIES)) && return "$rc"
+        printf 'CloudKit/网络瞬时错误，%s 秒后重试…\n' "$STAPLER_RETRY_DELAY" >&2
+        sleep "$STAPLER_RETRY_DELAY"
+        attempt=$((attempt + 1))
+    done
+    return "$rc"
+}
 
-echo "公证完成。"
+notarize() {
+    local artifact="$1" label="$2"
+    echo "提交公证：$label"
+    xcrun notarytool submit "$artifact" "${notary_args[@]}" --wait --timeout "$TIMEOUT" ||
+        fail "公证失败或超时：$label"
+    echo "公证通过：$label"
+}
+
+ZIP="$WORK/$APP_NAME.zip"
+ditto -c -k --keepParent "$APP" "$ZIP"
+notarize "$ZIP" "app zip"
+stapler_retry staple "$APP"
+stapler_retry validate "$APP"
+
+# 用钉过票的 .app 重建 dmg：dmg 有自己的校验和，必须单独公证并钉票。
+STAGE="$WORK/dmg"
+mkdir -p "$STAGE"
+ditto "$APP" "$STAGE/$APP_NAME.app"
+ln -s /Applications "$STAGE/Applications"
+DMG="$DIST_DIR/${APP_NAME}_${version}_macos_${MAC_ARCH}.dmg"
+rm -f "$DMG"
+create_dmg "$STAGE" "$DMG" || fail "hdiutil 连续 ${DMG_CREATE_ATTEMPTS} 次未能生成 DMG"
+notarize "$DMG" "dmg"
+stapler_retry staple "$DMG"
+stapler_retry validate "$DMG"
+
+hdiutil attach -nobrowse -readonly -mountpoint "$MOUNT" "$DMG" >/dev/null
+codesign --verify --deep --strict "$MOUNT/$APP_NAME.app"
+stapler_retry validate "$MOUNT/$APP_NAME.app"
+output="$(spctl -a -vv "$MOUNT/$APP_NAME.app" 2>&1 || true)"
+if ! grep -q 'accepted' <<<"$output" || ! grep -q 'Notarized Developer ID' <<<"$output"; then
+    echo "$output" >&2
+    fail "spctl 验收失败"
+fi
+hdiutil detach "$MOUNT" >/dev/null
+rmdir "$MOUNT" 2>/dev/null || true
+trap - EXIT
+rm -rf "$WORK"
+
+echo "公证与验收完成："
+echo "  $APP"
+echo "  $DMG"

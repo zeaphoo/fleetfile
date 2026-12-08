@@ -22,6 +22,12 @@ macOS 在 `FleetFileApp.app/Contents/Resources/`，Windows 在安装目录
 | macOS | `.app`、`.dmg` | `dist/mac/` |
 | Windows | NSIS `.exe`、`.msi` | `dist/windows/` |
 
+macOS 不用 Tauri 的 dmg 目标：安装包里有我们自己分发的 `fleetfile` 二进制
+（`Contents/Resources/fleetfile`），一次 Tauri 签名无法保证它被签上，公证会失败。
+`package-mac.sh` 先 `--bundles app --no-sign`，再手动签内层 Mach-O 与外层 bundle，
+最后用 `hdiutil` 生成 dmg；`notarize-mac.sh` 按「公证 app zip → 钉票 app →
+重建 dmg → 公证 dmg → 钉票 dmg → spctl 验收」的顺序执行。
+
 ## 版本
 
 五处版本必须一致，`scripts/check-desktop-version.sh` 校验，发布标签必须是 `v<version>`：
@@ -67,6 +73,10 @@ release workflow 会读取以下 Secrets：全部留空时仍会出包，但为�
 | `MAC_NOTARY_API_KEY_ID` | App Store Connect API Key ID |
 | `MAC_NOTARY_API_ISSUER_ID` | App Store Connect Issuer ID |
 | `MAC_NOTARY_API_KEY_P8_BASE64` | `AuthKey_<ID>.p8` 的 base64 |
+
+也可以改用 Apple ID 凭据：`MAC_NOTARY_APPLE_ID` + `MAC_NOTARY_PASSWORD` +
+`MAC_NOTARY_TEAM_ID`（与 API key 二选一）。未配置任何公证凭据时只跳过公证，
+仍会产出（可能未签名的）dmg。
 
 workflow 会把证书导入临时 keychain，导出 `APPLE_SIGNING_IDENTITY` 让 Tauri 签名，
 再用 `xcrun notarytool` 公证并 `stapler` 附上票据。
