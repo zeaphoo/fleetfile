@@ -27,9 +27,12 @@ export function ExplorerContextMenu({ children, actions, selection = [], onSelec
   const count = selection.length;
   const single = count === 1 ? selection[0] : null;
   const singleFolder = single?.is_dir ? single : null;
-  const currentColor = singleFolder
-    ? useFileStore((s) => s.folderColors[singleFolder.path] || null)
-    : null;
+  const singleFolderPath = singleFolder?.path ?? null;
+  // NOTE: hooks must run unconditionally on every render — never call a hook
+  // inside a ternary / if. Pass the (possibly null) path into the selector instead.
+  const currentColor = useFileStore((s) =>
+    singleFolderPath ? s.folderColors[singleFolderPath] || null : null,
+  );
 
   return (
     <ContextMenu>
