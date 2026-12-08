@@ -13,9 +13,9 @@ pub fn get_file_type(name: &str) -> &'static str {
         "xls" | "xlsx" | "csv" | "ods" => "spreadsheet",
         "ppt" | "pptx" | "odp" => "presentation",
         "zip" | "tar" | "gz" | "bz2" | "xz" | "7z" | "rar" | "zst" => "archive",
-        "rs" | "js" | "jsx" | "ts" | "tsx" | "py" | "c" | "h" | "cpp" | "hpp" | "go"
-        | "java" | "rb" | "php" | "sh" | "css" | "html" | "json" | "toml" | "yaml"
-        | "yml" | "sql" | "vue" | "svelte" => "code",
+        "rs" | "js" | "jsx" | "ts" | "tsx" | "py" | "c" | "h" | "cpp" | "hpp" | "go" | "java"
+        | "rb" | "php" | "sh" | "css" | "html" | "json" | "toml" | "yaml" | "yml" | "sql"
+        | "vue" | "svelte" => "code",
         "exe" | "msi" | "appimage" | "deb" | "rpm" | "apk" | "dmg" => "executable",
         _ => "file",
     }

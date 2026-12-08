@@ -14,8 +14,8 @@ mod thumb;
 pub use bulk::{bulk_rename, BulkRenameResult, BulkRenameRules, CounterOpts};
 pub use compare::{find_duplicates, folder_compare, CompareEntry, DuplicateGroup};
 pub use compress::{
-    compress_files, compress_files_with_progress, extract_archive,
-    extract_archive_with_progress, list_archive, ArchiveEntryInfo,
+    compress_files, compress_files_with_progress, extract_archive, extract_archive_with_progress,
+    list_archive, ArchiveEntryInfo,
 };
 pub use drives::{list_drives, DriveInfo};
 pub use hash::{hash_file, HashInfo};

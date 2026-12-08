@@ -80,7 +80,10 @@ impl<'d, 'b, 'c, R: Read> Read for ChunkTracker<'d, 'b, 'c, R> {
         };
         if !cont {
             self.cancelled.store(true, Ordering::Relaxed);
-            return Err(std::io::Error::new(std::io::ErrorKind::Interrupted, CANCEL_MARKER));
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::Interrupted,
+                CANCEL_MARKER,
+            ));
         }
         Ok(n)
     }
@@ -103,7 +106,11 @@ fn add_to_zip(
         zip.add_directory(name, opts).map_err(zip_err)?;
         for item in fs::read_dir(path)? {
             let item = item?;
-            let child_name = format!("{}/{}", name.trim_end_matches('/'), item.file_name().to_string_lossy());
+            let child_name = format!(
+                "{}/{}",
+                name.trim_end_matches('/'),
+                item.file_name().to_string_lossy()
+            );
             add_to_zip(zip, &item.path(), &child_name, opts, done, total, progress)?;
         }
     } else {
@@ -143,7 +150,11 @@ fn tar_add_path<'b, 'c>(
         builder.append_dir(name, path).map_err(tar_err)?;
         for item in fs::read_dir(path)? {
             let item = item?;
-            let child_name = format!("{}/{}", name.trim_end_matches('/'), item.file_name().to_string_lossy());
+            let child_name = format!(
+                "{}/{}",
+                name.trim_end_matches('/'),
+                item.file_name().to_string_lossy()
+            );
             tar_add_path(builder, &item.path(), &child_name, done, total, progress)?;
         }
         return Ok(());
@@ -160,7 +171,9 @@ fn tar_add_path<'b, 'c>(
         cancelled: AtomicBool::new(false),
         cb: progress.take(),
     };
-    let result = builder.append_data(&mut header, name, &mut tracker).map_err(tar_err);
+    let result = builder
+        .append_data(&mut header, name, &mut tracker)
+        .map_err(tar_err);
     // Hand the progress callback back so subsequent entries keep reporting.
     std::mem::swap(progress, &mut tracker.cb);
     if tracker.cancelled.load(Ordering::Relaxed) {
@@ -169,7 +182,11 @@ fn tar_add_path<'b, 'c>(
     result
 }
 
-fn make_tar_builder(format: &str, file: fs::File, level: u32) -> Result<tar::Builder<Box<dyn Write>>, CoreError> {
+fn make_tar_builder(
+    format: &str,
+    file: fs::File,
+    level: u32,
+) -> Result<tar::Builder<Box<dyn Write>>, CoreError> {
     let level = level.clamp(0, 9);
     let writer: Box<dyn Write> = match format {
         "tar" => Box::new(file),
@@ -295,7 +312,10 @@ pub fn compress_files(
 }
 
 fn zip_err(e: zip::result::ZipError) -> CoreError {
-    CoreError::Io(std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))
+    CoreError::Io(std::io::Error::new(
+        std::io::ErrorKind::InvalidData,
+        e.to_string(),
+    ))
 }
 
 fn tar_err(e: std::io::Error) -> CoreError {
@@ -352,7 +372,10 @@ pub fn extract_archive_with_progress(
     if format == "zip" {
         let file = fs::File::open(archive)?;
         let mut zip = zip::ZipArchive::new(file).map_err(|e| {
-            CoreError::Io(std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))
+            CoreError::Io(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                e.to_string(),
+            ))
         })?;
         // Pass 1: sum entry sizes for a total (central directory is cheap).
         let total: u64 = (0..zip.len())
@@ -377,16 +400,25 @@ pub fn extract_archive_with_progress(
             let mut entry;
             if let Some(pw) = password {
                 let inner = zip.by_index_decrypt(i, pw.as_bytes()).map_err(|e| {
-                    CoreError::Io(std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))
+                    CoreError::Io(std::io::Error::new(
+                        std::io::ErrorKind::InvalidData,
+                        e.to_string(),
+                    ))
                 })?;
                 entry = inner.map_err(|e| {
-                    CoreError::Io(std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))
+                    CoreError::Io(std::io::Error::new(
+                        std::io::ErrorKind::InvalidData,
+                        e.to_string(),
+                    ))
                 })?;
                 name = entry.name().to_string();
                 is_dir = entry.is_dir();
             } else {
                 entry = zip.by_index(i).map_err(|e| {
-                    CoreError::Io(std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))
+                    CoreError::Io(std::io::Error::new(
+                        std::io::ErrorKind::InvalidData,
+                        e.to_string(),
+                    ))
                 })?;
                 name = entry.name().to_string();
                 is_dir = entry.is_dir();
@@ -403,7 +435,10 @@ pub fn extract_archive_with_progress(
             let mut buf = vec![0u8; 256 * 1024];
             loop {
                 let n = entry.read(&mut buf).map_err(|e| {
-                    CoreError::Io(std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))
+                    CoreError::Io(std::io::Error::new(
+                        std::io::ErrorKind::InvalidData,
+                        e.to_string(),
+                    ))
                 })?;
                 if n == 0 {
                     break;
@@ -444,11 +479,17 @@ pub fn extract_archive_with_progress(
         let mut archive = tar::Archive::new(reader);
         let mut sum = 0u64;
         let entries = archive.entries().map_err(|e| {
-            CoreError::Io(std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))
+            CoreError::Io(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                e.to_string(),
+            ))
         })?;
         for entry in entries {
             let entry = entry.map_err(|e| {
-                CoreError::Io(std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))
+                CoreError::Io(std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    e.to_string(),
+                ))
             })?;
             if !entry.header().entry_type().is_dir() {
                 sum += entry.size();
@@ -476,15 +517,26 @@ pub fn extract_archive_with_progress(
     };
     let mut archive = tar::Archive::new(reader);
     let mut entries = archive.entries().map_err(|e| {
-        CoreError::Io(std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))
+        CoreError::Io(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            e.to_string(),
+        ))
     })?;
     while let Some(entry) = entries.next() {
         let mut entry = entry.map_err(|e| {
-            CoreError::Io(std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))
+            CoreError::Io(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                e.to_string(),
+            ))
         })?;
         let name = entry
             .path()
-            .map_err(|e| CoreError::Io(std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string())))?
+            .map_err(|e| {
+                CoreError::Io(std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    e.to_string(),
+                ))
+            })?
             .to_string_lossy()
             .into_owned();
         let out = safe_join(dest_path, &name)?;
@@ -499,7 +551,10 @@ pub fn extract_archive_with_progress(
         if !kind.is_file() {
             // links / devices / pax metadata: let tar handle framing
             entry.unpack(&out).map_err(|e| {
-                CoreError::Io(std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))
+                CoreError::Io(std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    e.to_string(),
+                ))
             })?;
             continue;
         }
@@ -507,7 +562,10 @@ pub fn extract_archive_with_progress(
         let mut buf = vec![0u8; 256 * 1024];
         loop {
             let n = entry.read(&mut buf).map_err(|e| {
-                CoreError::Io(std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))
+                CoreError::Io(std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    e.to_string(),
+                ))
             })?;
             if n == 0 {
                 break;
@@ -536,11 +594,7 @@ pub fn extract_archive_with_progress(
 }
 
 /// Extract an archive without progress reporting (legacy API).
-pub fn extract_archive(
-    archive: &str,
-    dest: &str,
-    password: Option<&str>,
-) -> Result<(), CoreError> {
+pub fn extract_archive(archive: &str, dest: &str, password: Option<&str>) -> Result<(), CoreError> {
     extract_archive_with_progress(archive, dest, password, &mut None)
 }
 
@@ -560,22 +614,44 @@ pub fn list_archive(
     if format == "zip" {
         let file = fs::File::open(archive)?;
         let mut zip = zip::ZipArchive::new(file).map_err(|e| {
-            CoreError::Io(std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))
+            CoreError::Io(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                e.to_string(),
+            ))
         })?;
         for i in 0..zip.len() {
             let (name, is_dir, size, compressed_size) = if let Some(pw) = password {
                 let inner = zip.by_index_decrypt(i, pw.as_bytes()).map_err(|e| {
-                    CoreError::Io(std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))
+                    CoreError::Io(std::io::Error::new(
+                        std::io::ErrorKind::InvalidData,
+                        e.to_string(),
+                    ))
                 })?;
                 let entry = inner.map_err(|e| {
-                    CoreError::Io(std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))
+                    CoreError::Io(std::io::Error::new(
+                        std::io::ErrorKind::InvalidData,
+                        e.to_string(),
+                    ))
                 })?;
-                (entry.name().to_string(), entry.is_dir(), entry.size(), entry.compressed_size())
+                (
+                    entry.name().to_string(),
+                    entry.is_dir(),
+                    entry.size(),
+                    entry.compressed_size(),
+                )
             } else {
                 let entry = zip.by_index(i).map_err(|e| {
-                    CoreError::Io(std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))
+                    CoreError::Io(std::io::Error::new(
+                        std::io::ErrorKind::InvalidData,
+                        e.to_string(),
+                    ))
                 })?;
-                (entry.name().to_string(), entry.is_dir(), entry.size(), entry.compressed_size())
+                (
+                    entry.name().to_string(),
+                    entry.is_dir(),
+                    entry.size(),
+                    entry.compressed_size(),
+                )
             };
             out.push(ArchiveEntryInfo {
                 name,
@@ -595,10 +671,16 @@ pub fn list_archive(
         };
         let mut archive = tar::Archive::new(reader);
         for entry in archive.entries().map_err(|e| {
-            CoreError::Io(std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))
+            CoreError::Io(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                e.to_string(),
+            ))
         })? {
             let entry = entry.map_err(|e| {
-                CoreError::Io(std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))
+                CoreError::Io(std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    e.to_string(),
+                ))
             })?;
             out.push(ArchiveEntryInfo {
                 name: entry

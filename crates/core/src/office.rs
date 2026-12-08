@@ -77,15 +77,24 @@ fn read_zip_xml(path: &str, entry: &str) -> Result<String, CoreError> {
 
 fn read_zip_xml_opt(path: &str, entry: &str) -> Result<Option<String>, CoreError> {
     let file = std::fs::File::open(path).map_err(|e| {
-        CoreError::Io(std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))
+        CoreError::Io(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            e.to_string(),
+        ))
     })?;
     let mut zip = zip::ZipArchive::new(file).map_err(|e| {
-        CoreError::Io(std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))
+        CoreError::Io(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            e.to_string(),
+        ))
     })?;
     let mut found = None;
     for i in 0..zip.len() {
         let mut e = zip.by_index(i).map_err(|err| {
-            CoreError::Io(std::io::Error::new(std::io::ErrorKind::InvalidData, err.to_string()))
+            CoreError::Io(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                err.to_string(),
+            ))
         })?;
         let name = e.name().to_string();
         if name == entry || name.ends_with(&format!("/{}", entry)) {
@@ -132,7 +141,9 @@ fn extract_elems(xml: &str, open: &str, close: &str) -> Vec<String> {
     let mut rest = xml;
     while let Some(s) = rest.find(open) {
         let after_open = &rest[s + open.len()..];
-        let Some(gt) = after_open.find('>') else { break };
+        let Some(gt) = after_open.find('>') else {
+            break;
+        };
         let body = &after_open[gt + 1..];
         let Some(ce) = body.find(close) else { break };
         out.push(body[..ce].to_string());
@@ -191,11 +202,8 @@ mod tests {
     fn make_docx(path: &std::path::Path, body: &str) {
         let file = std::fs::File::create(path).unwrap();
         let mut zip = zip::ZipWriter::new(file);
-        zip.start_file(
-            "word/document.xml",
-            zip::write::FileOptions::default(),
-        )
-        .unwrap();
+        zip.start_file("word/document.xml", zip::write::FileOptions::default())
+            .unwrap();
         zip.write_all(
             format!(
                 "<?xml version=\"1.0\"?><w:document><w:body><w:p><w:r><w:t>{}</w:t></w:r></w:p><w:p><w:r><w:t>second line</w:t></w:r></w:p></w:body></w:document>",

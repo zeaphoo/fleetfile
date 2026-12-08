@@ -139,7 +139,12 @@ fn unique_path(dir: &Path, name: &str) -> String {
         _ => (name, ""),
     };
     for n in 1u32..9999 {
-        let c = dir.join(format!("{} ({}).{}", base.trim_end_matches([' ', '(', ')']), n, ext.trim_start_matches('.')));
+        let c = dir.join(format!(
+            "{} ({}).{}",
+            base.trim_end_matches([' ', '(', ')']),
+            n,
+            ext.trim_start_matches('.')
+        ));
         if !c.exists() {
             return c.to_string_lossy().into_owned();
         }
@@ -166,7 +171,10 @@ pub fn bulk_rename(
     let mut out = Vec::new();
     for file in files {
         let old_path = Path::new(file);
-        let Some(name) = old_path.file_name().map(|n| n.to_string_lossy().into_owned()) else {
+        let Some(name) = old_path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+        else {
             continue;
         };
         let new_name = new_name(&name, rules, counter);
@@ -226,7 +234,10 @@ mod tests {
         ];
         let results = bulk_rename(dir.to_str().unwrap(), &files, &rules, true).unwrap();
         assert_eq!(results.len(), 2);
-        assert!(results[0].new_path.ends_with("photo1_2026-1.jpg") || results[0].new_path.contains("2026-"));
+        assert!(
+            results[0].new_path.ends_with("photo1_2026-1.jpg")
+                || results[0].new_path.contains("2026-")
+        );
         // dry run must not touch disk
         assert!(dir.join("photo1.jpg").exists());
         fs::remove_dir_all(&dir).unwrap();

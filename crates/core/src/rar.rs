@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use rars::{
-    ArchiveReader, ArchiveReadOptions, ArchiveVersion, Builder, WriteProgress, WriteProgressEvent,
+    ArchiveReadOptions, ArchiveReader, ArchiveVersion, Builder, WriteProgress, WriteProgressEvent,
 };
 
 use crate::{CoreError, ProgressBox, ProgressFn};
@@ -54,12 +54,9 @@ fn safe_join(dest: &Path, name: &str) -> Result<PathBuf, CoreError> {
 fn rar_err(e: rars::Error) -> CoreError {
     match e {
         rars::Error::Cancelled => CoreError::Cancelled,
-        rars::Error::NeedPassword | rars::Error::WrongPasswordOrCorruptData => {
-            CoreError::Io(io::Error::new(
-                io::ErrorKind::InvalidData,
-                "密码错误或数据损坏",
-            ))
-        }
+        rars::Error::NeedPassword | rars::Error::WrongPasswordOrCorruptData => CoreError::Io(
+            io::Error::new(io::ErrorKind::InvalidData, "密码错误或数据损坏"),
+        ),
         // The codec reports a user-initiated abort with an io-style message.
         other => {
             let msg = other.to_string();
@@ -177,8 +174,8 @@ pub fn compress_rar_with_progress(
     }
 
     // RAR compression levels run 0..=5 (builder is a consuming chain API).
-    let mut builder = Builder::new(ArchiveVersion::Rar50)
-        .compression_level(Some(level.clamp(0, 5) as u8));
+    let mut builder =
+        Builder::new(ArchiveVersion::Rar50).compression_level(Some(level.clamp(0, 5) as u8));
     for src in sources {
         let path = Path::new(src);
         if !path.exists() {
@@ -188,9 +185,7 @@ pub fn compress_rar_with_progress(
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
-        builder
-            .add_path(path, name.as_bytes())
-            .map_err(rar_err)?;
+        builder.add_path(path, name.as_bytes()).map_err(rar_err)?;
     }
 
     let bp = BorrowedProgress::new(progress.take());
@@ -269,10 +264,11 @@ pub fn extract_rar_with_progress(
 }
 
 /// List RAR archive entries in-process.
-pub fn list_rar(archive: &str, password: Option<&str>) -> Result<Vec<crate::ArchiveEntryInfo>, CoreError> {
-    let pw = password
-        .filter(|p| !p.is_empty())
-        .map(|p| p.as_bytes());
+pub fn list_rar(
+    archive: &str,
+    password: Option<&str>,
+) -> Result<Vec<crate::ArchiveEntryInfo>, CoreError> {
+    let pw = password.filter(|p| !p.is_empty()).map(|p| p.as_bytes());
     let rar = ArchiveReader::read_path_with_options(
         archive,
         ArchiveReadOptions::with_optional_password(pw),

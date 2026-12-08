@@ -61,8 +61,7 @@ fn linux_drives() -> Vec<DriveInfo> {
     if let Ok(mounts) = std::fs::read_to_string("/proc/mounts") {
         for line in mounts.lines() {
             let mut parts = line.split_whitespace();
-            let (Some(dev), Some(mount), Some(fs)) =
-                (parts.next(), parts.next(), parts.next())
+            let (Some(dev), Some(mount), Some(fs)) = (parts.next(), parts.next(), parts.next())
             else {
                 continue;
             };
@@ -112,7 +111,9 @@ fn macos_drives() -> Vec<DriveInfo> {
     if let Ok(rd) = std::fs::read_dir("/Volumes") {
         for item in rd.flatten() {
             let path = item.path();
-            let Some(path_str) = path.to_str() else { continue };
+            let Some(path_str) = path.to_str() else {
+                continue;
+            };
             if let Some((total, free)) = statvfs_space(path_str) {
                 drives.push(DriveInfo {
                     path: path_str.to_string(),
@@ -154,9 +155,8 @@ fn windows_drives() -> Vec<DriveInfo> {
             .chain(std::iter::once(0))
             .collect();
         let (mut free, mut total, mut _total_free) = (0u64, 0u64, 0u64);
-        let ok = unsafe {
-            GetDiskFreeSpaceExW(wide.as_ptr(), &mut free, &mut total, &mut _total_free)
-        };
+        let ok =
+            unsafe { GetDiskFreeSpaceExW(wide.as_ptr(), &mut free, &mut total, &mut _total_free) };
         if ok != 0 {
             drives.push(DriveInfo {
                 path: root.clone(),

@@ -46,7 +46,10 @@ impl<'d, 'b, 'c, R: Read> Read for ChunkTracker<'d, 'b, 'c, R> {
         };
         if !cont {
             self.cancelled.store(true, Ordering::Relaxed);
-            return Err(std::io::Error::new(std::io::ErrorKind::Interrupted, CANCEL_MARKER));
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::Interrupted,
+                CANCEL_MARKER,
+            ));
         }
         Ok(n)
     }
@@ -59,7 +62,9 @@ fn safe_join(dest: &Path, name: &str) -> Result<PathBuf, CoreError> {
         || p.components().any(|c| {
             matches!(
                 c,
-                std::path::Component::ParentDir | std::path::Component::RootDir | std::path::Component::Prefix(_)
+                std::path::Component::ParentDir
+                    | std::path::Component::RootDir
+                    | std::path::Component::Prefix(_)
             )
         })
     {
@@ -72,7 +77,9 @@ fn safe_join(dest: &Path, name: &str) -> Result<PathBuf, CoreError> {
 }
 
 fn total_size(path: &Path) -> u64 {
-    let Ok(meta) = fs::symlink_metadata(path) else { return 0 };
+    let Ok(meta) = fs::symlink_metadata(path) else {
+        return 0;
+    };
     if meta.file_type().is_symlink() {
         return 0;
     }
@@ -103,7 +110,11 @@ fn add_to_writer(
             .map_err(sz_err)?;
         for item in fs::read_dir(path)? {
             let item = item?;
-            let child = format!("{}/{}", name.trim_end_matches('/'), item.file_name().to_string_lossy());
+            let child = format!(
+                "{}/{}",
+                name.trim_end_matches('/'),
+                item.file_name().to_string_lossy()
+            );
             add_to_writer(writer, &item.path(), &child, done, total, progress)?;
         }
         return Ok(());
@@ -257,10 +268,7 @@ pub fn extract_7z_with_progress(
 }
 
 /// List 7z archive entries in-process.
-pub fn list_7z(
-    archive: &str,
-    password: Option<&str>,
-) -> Result<Vec<ArchiveEntryInfo>, CoreError> {
+pub fn list_7z(archive: &str, password: Option<&str>) -> Result<Vec<ArchiveEntryInfo>, CoreError> {
     let pw = Password::new(password.unwrap_or(""));
     let reader = ArchiveReader::open(archive, pw).map_err(sz_err)?;
     let mut out = Vec::new();
@@ -299,7 +307,13 @@ mod tests {
         .unwrap();
         assert!(arc.exists());
         let out = d.join("out");
-        extract_7z_with_progress(arc.to_str().unwrap(), out.to_str().unwrap(), None, &mut None).unwrap();
+        extract_7z_with_progress(
+            arc.to_str().unwrap(),
+            out.to_str().unwrap(),
+            None,
+            &mut None,
+        )
+        .unwrap();
         assert!(out.join("tree/a.txt").exists());
         let names = list_7z(arc.to_str().unwrap(), None).unwrap();
         assert!(!names.is_empty());

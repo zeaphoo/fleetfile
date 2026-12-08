@@ -24,10 +24,24 @@ pub struct PtyHub {
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "kebab-case")]
 pub enum PtyMsg {
-    Spawn { id: String, cwd: String, cols: u16, rows: u16 },
-    Write { id: String, data: String },
-    Resize { id: String, cols: u16, rows: u16 },
-    Kill { id: String },
+    Spawn {
+        id: String,
+        cwd: String,
+        cols: u16,
+        rows: u16,
+    },
+    Write {
+        id: String,
+        data: String,
+    },
+    Resize {
+        id: String,
+        cols: u16,
+        rows: u16,
+    },
+    Kill {
+        id: String,
+    },
 }
 
 impl PtyHub {
@@ -41,7 +55,9 @@ impl PtyHub {
         }) {
             Ok(p) => p,
             Err(e) => {
-                let _ = out.send(json!({"type":"exit","id":id,"code":-1,"error":e.to_string()}).to_string());
+                let _ = out.send(
+                    json!({"type":"exit","id":id,"code":-1,"error":e.to_string()}).to_string(),
+                );
                 return;
             }
         };
@@ -52,7 +68,9 @@ impl PtyHub {
         let child = match pair.slave.spawn_command(cmd) {
             Ok(c) => c,
             Err(e) => {
-                let _ = out.send(json!({"type":"exit","id":id,"code":-1,"error":e.to_string()}).to_string());
+                let _ = out.send(
+                    json!({"type":"exit","id":id,"code":-1,"error":e.to_string()}).to_string(),
+                );
                 return;
             }
         };
@@ -61,14 +79,17 @@ impl PtyHub {
         let mut reader = match pair.master.try_clone_reader() {
             Ok(r) => r,
             Err(e) => {
-                let _ = out.send(json!({"type":"exit","id":id,"code":-1,"error":e.to_string()}).to_string());
+                let _ = out.send(
+                    json!({"type":"exit","id":id,"code":-1,"error":e.to_string()}).to_string(),
+                );
                 return;
             }
         };
         let writer = match pair.master.take_writer() {
             Ok(w) => w,
             Err(_) => {
-                let _ = out.send(json!({"type":"exit","id":id,"code":-1,"error":"no writer"}).to_string());
+                let _ = out
+                    .send(json!({"type":"exit","id":id,"code":-1,"error":"no writer"}).to_string());
                 return;
             }
         };
@@ -87,9 +108,8 @@ impl PtyHub {
                     Ok(0) => break,
                     Ok(n) => {
                         let text = String::from_utf8_lossy(&buf[..n]).into_owned();
-                        let _ = out2.send(
-                            json!({"type":"output","id":id2,"data":text}).to_string(),
-                        );
+                        let _ =
+                            out2.send(json!({"type":"output","id":id2,"data":text}).to_string());
                     }
                     Err(_) => break,
                 }
@@ -132,13 +152,7 @@ impl PtyHub {
     }
 
     pub fn kill_all(&self) {
-        let ids: Vec<String> = self
-            .sessions
-            .lock()
-            .unwrap()
-            .keys()
-            .cloned()
-            .collect();
+        let ids: Vec<String> = self.sessions.lock().unwrap().keys().cloned().collect();
         for id in ids {
             self.kill(&id);
         }

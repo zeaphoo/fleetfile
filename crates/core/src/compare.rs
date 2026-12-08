@@ -27,11 +27,7 @@ fn ts(opt: Option<std::time::SystemTime>) -> Option<u64> {
 fn collect_tree(root: &Path) -> HashMap<String, (u64, Option<u64>)> {
     // rel_path -> (size, modified)
     let mut map = HashMap::new();
-    fn walk(
-        dir: &Path,
-        base: &str,
-        map: &mut HashMap<String, (u64, Option<u64>)>,
-    ) {
+    fn walk(dir: &Path, base: &str, map: &mut HashMap<String, (u64, Option<u64>)>) {
         let Ok(rd) = fs::read_dir(dir) else { return };
         for item in rd.flatten() {
             let p = item.path();
@@ -41,7 +37,9 @@ fn collect_tree(root: &Path) -> HashMap<String, (u64, Option<u64>)> {
             } else {
                 format!("{}/{}", base, name)
             };
-            let Ok(meta) = fs::symlink_metadata(&p) else { continue };
+            let Ok(meta) = fs::symlink_metadata(&p) else {
+                continue;
+            };
             if meta.file_type().is_symlink() {
                 continue;
             }
@@ -189,16 +187,15 @@ pub fn find_duplicates(dir: &str, min_size: u64) -> Result<Vec<DuplicateGroup>, 
         let mut by_hash: HashMap<String, Vec<String>> = HashMap::new();
         for p in paths {
             if let Ok(h) = sha256_of(&p) {
-                by_hash.entry(h).or_default().push(p.to_string_lossy().into_owned());
+                by_hash
+                    .entry(h)
+                    .or_default()
+                    .push(p.to_string_lossy().into_owned());
             }
         }
         for (hash, files) in by_hash {
             if files.len() >= 2 {
-                groups.push(DuplicateGroup {
-                    size,
-                    hash,
-                    files,
-                });
+                groups.push(DuplicateGroup { size, hash, files });
             }
         }
     }
@@ -225,7 +222,10 @@ mod tests {
         fs::write(r.join("sub/mod.txt"), "v2").unwrap();
 
         let res = folder_compare(l.to_str().unwrap(), r.to_str().unwrap()).unwrap();
-        let by_path: HashMap<_, _> = res.iter().map(|e| (e.rel_path.as_str(), e.status)).collect();
+        let by_path: HashMap<_, _> = res
+            .iter()
+            .map(|e| (e.rel_path.as_str(), e.status))
+            .collect();
         assert_eq!(by_path.get("same.txt"), Some(&"same"));
         assert_eq!(by_path.get("only_l.txt"), Some(&"only_left"));
         assert_eq!(by_path.get("only_r.txt"), Some(&"only_right"));

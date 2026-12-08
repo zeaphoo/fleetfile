@@ -187,7 +187,9 @@ fn dir_total_size(path: &Path) -> u64 {
     };
     for item in rd.flatten() {
         let p = item.path();
-        let Ok(m) = fs::symlink_metadata(&p) else { continue };
+        let Ok(m) = fs::symlink_metadata(&p) else {
+            continue;
+        };
         if m.is_symlink() {
             continue;
         }
@@ -214,10 +216,7 @@ fn copy_dir_recursive(
         let item = item?;
         let src_path = item.path();
         // skip symlinks to avoid following them into unexpected locations
-        if fs::symlink_metadata(&src_path)?
-            .file_type()
-            .is_symlink()
-        {
+        if fs::symlink_metadata(&src_path)?.file_type().is_symlink() {
             continue;
         }
         let dst_path = dst.join(item.file_name());
@@ -238,11 +237,9 @@ pub fn copy_entry_with_progress(
     let src = Path::new(source);
     let dst = Path::new(destination);
     if !src.exists() {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::NotFound,
-            "source does not exist",
-        )
-        .into());
+        return Err(
+            std::io::Error::new(std::io::ErrorKind::NotFound, "source does not exist").into(),
+        );
     }
     if fs::symlink_metadata(src)?.file_type().is_symlink() {
         return Err(std::io::Error::new(
@@ -277,11 +274,9 @@ pub fn move_entry_with_progress(
     let src = Path::new(source);
     let dst = Path::new(destination);
     if !src.exists() {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::NotFound,
-            "source does not exist",
-        )
-        .into());
+        return Err(
+            std::io::Error::new(std::io::ErrorKind::NotFound, "source does not exist").into(),
+        );
     }
     if dst.exists() {
         return Err(std::io::Error::new(
@@ -315,11 +310,9 @@ pub fn rename_entry(old_path: &str, new_path: &str) -> Result<(), CoreError> {
     let old = Path::new(old_path);
     let new = Path::new(new_path);
     if !old.exists() {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::NotFound,
-            "source does not exist",
-        )
-        .into());
+        return Err(
+            std::io::Error::new(std::io::ErrorKind::NotFound, "source does not exist").into(),
+        );
     }
     if new.exists() {
         return Err(std::io::Error::new(
@@ -335,15 +328,16 @@ pub fn rename_entry(old_path: &str, new_path: &str) -> Result<(), CoreError> {
 pub fn delete_entry(path: &str, to_trash: bool) -> Result<(), CoreError> {
     let p = Path::new(path);
     if !p.exists() {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::NotFound,
-            "path does not exist",
-        )
-        .into());
+        return Err(
+            std::io::Error::new(std::io::ErrorKind::NotFound, "path does not exist").into(),
+        );
     }
     if to_trash {
         trash::delete(p).map_err(|e| {
-            CoreError::Io(std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))
+            CoreError::Io(std::io::Error::new(
+                std::io::ErrorKind::Other,
+                e.to_string(),
+            ))
         })?;
         return Ok(());
     }
@@ -358,11 +352,9 @@ pub fn delete_entry(path: &str, to_trash: bool) -> Result<(), CoreError> {
 pub fn create_file(path: &str) -> Result<(), CoreError> {
     let p = Path::new(path);
     if p.exists() {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::AlreadyExists,
-            "file already exists",
-        )
-        .into());
+        return Err(
+            std::io::Error::new(std::io::ErrorKind::AlreadyExists, "file already exists").into(),
+        );
     }
     if let Some(parent) = p.parent() {
         fs::create_dir_all(parent)?;
@@ -410,7 +402,9 @@ pub fn check_conflicts(
     let mut conflicts = Vec::new();
     for src_str in sources {
         let src = Path::new(src_str);
-        let Some(file_name) = src.file_name() else { continue };
+        let Some(file_name) = src.file_name() else {
+            continue;
+        };
         let dest_path = dest_dir.join(file_name);
         if dest_path.exists() {
             conflicts.push(ConflictInfo {
@@ -482,7 +476,10 @@ fn trash_err(e: trash::Error) -> CoreError {
 pub fn list_trash() -> Result<Vec<TrashItemInfo>, CoreError> {
     #[cfg(any(
         target_os = "windows",
-        all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android")))
+        all(
+            unix,
+            not(any(target_os = "macos", target_os = "ios", target_os = "android"))
+        )
     ))]
     {
         let items = trash::os_limited::list().map_err(trash_err)?;
@@ -502,7 +499,10 @@ pub fn list_trash() -> Result<Vec<TrashItemInfo>, CoreError> {
     }
     #[cfg(not(any(
         target_os = "windows",
-        all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android")))
+        all(
+            unix,
+            not(any(target_os = "macos", target_os = "ios", target_os = "android"))
+        )
     )))]
     {
         // macOS: trash enumeration is not supported by the crate.
@@ -513,7 +513,10 @@ pub fn list_trash() -> Result<Vec<TrashItemInfo>, CoreError> {
 fn find_trash_item(id: &str) -> Result<trash::TrashItem, CoreError> {
     #[cfg(any(
         target_os = "windows",
-        all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android")))
+        all(
+            unix,
+            not(any(target_os = "macos", target_os = "ios", target_os = "android"))
+        )
     ))]
     {
         trash::os_limited::list()
@@ -529,7 +532,10 @@ fn find_trash_item(id: &str) -> Result<trash::TrashItem, CoreError> {
     }
     #[cfg(not(any(
         target_os = "windows",
-        all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android")))
+        all(
+            unix,
+            not(any(target_os = "macos", target_os = "ios", target_os = "android"))
+        )
     )))]
     {
         let _ = id;
@@ -544,14 +550,20 @@ pub fn restore_trash_item(id: &str) -> Result<(), CoreError> {
     let item = find_trash_item(id)?;
     #[cfg(any(
         target_os = "windows",
-        all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android")))
+        all(
+            unix,
+            not(any(target_os = "macos", target_os = "ios", target_os = "android"))
+        )
     ))]
     {
         trash::os_limited::restore_all(vec![item]).map_err(trash_err)
     }
     #[cfg(not(any(
         target_os = "windows",
-        all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android")))
+        all(
+            unix,
+            not(any(target_os = "macos", target_os = "ios", target_os = "android"))
+        )
     )))]
     {
         let _ = item;
@@ -567,7 +579,10 @@ pub fn restore_trash_item(id: &str) -> Result<(), CoreError> {
 pub fn restore_trash_item_by_original(original_path: &str) -> Result<(), CoreError> {
     #[cfg(any(
         target_os = "windows",
-        all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android")))
+        all(
+            unix,
+            not(any(target_os = "macos", target_os = "ios", target_os = "android"))
+        )
     ))]
     {
         let items = trash::os_limited::list().map_err(trash_err)?;
@@ -586,7 +601,10 @@ pub fn restore_trash_item_by_original(original_path: &str) -> Result<(), CoreErr
     }
     #[cfg(not(any(
         target_os = "windows",
-        all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android")))
+        all(
+            unix,
+            not(any(target_os = "macos", target_os = "ios", target_os = "android"))
+        )
     )))]
     {
         let _ = original_path;
@@ -602,14 +620,20 @@ pub fn purge_trash_item(id: &str) -> Result<(), CoreError> {
     let item = find_trash_item(id)?;
     #[cfg(any(
         target_os = "windows",
-        all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android")))
+        all(
+            unix,
+            not(any(target_os = "macos", target_os = "ios", target_os = "android"))
+        )
     ))]
     {
         trash::os_limited::purge_all(vec![item]).map_err(trash_err)
     }
     #[cfg(not(any(
         target_os = "windows",
-        all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android")))
+        all(
+            unix,
+            not(any(target_os = "macos", target_os = "ios", target_os = "android"))
+        )
     )))]
     {
         let _ = item;
@@ -623,7 +647,10 @@ pub fn purge_trash_item(id: &str) -> Result<(), CoreError> {
 pub fn empty_trash() -> Result<(), CoreError> {
     #[cfg(any(
         target_os = "windows",
-        all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android")))
+        all(
+            unix,
+            not(any(target_os = "macos", target_os = "ios", target_os = "android"))
+        )
     ))]
     {
         let items = trash::os_limited::list().map_err(trash_err)?;
@@ -631,7 +658,10 @@ pub fn empty_trash() -> Result<(), CoreError> {
     }
     #[cfg(not(any(
         target_os = "windows",
-        all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android")))
+        all(
+            unix,
+            not(any(target_os = "macos", target_os = "ios", target_os = "android"))
+        )
     )))]
     {
         Err(CoreError::Io(std::io::Error::new(
@@ -705,8 +735,7 @@ pub fn search_files(root: &str, query: &str, limit: usize) -> Result<Vec<crate::
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_default();
             if name.to_lowercase().contains(&q) {
-                let meta =
-                    fs::metadata(&p).unwrap_or_else(|_| fs::symlink_metadata(&p).unwrap());
+                let meta = fs::metadata(&p).unwrap_or_else(|_| fs::symlink_metadata(&p).unwrap());
                 out.push(crate::Entry {
                     name: name.clone(),
                     path: p.to_string_lossy().into_owned(),
