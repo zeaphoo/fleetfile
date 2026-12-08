@@ -24,6 +24,14 @@ fn ts(opt: Option<std::time::SystemTime>) -> Option<u64> {
         .map(|d| d.as_millis() as u64)
 }
 
+/// 逐字节比较两个文件；任一侧读失败时视为不同。
+fn same_content(left: &Path, right: &Path) -> bool {
+    match (sha256_of(left), sha256_of(right)) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
+    }
+}
+
 fn collect_tree(root: &Path) -> HashMap<String, (u64, Option<u64>)> {
     // rel_path -> (size, modified)
     let mut map = HashMap::new();
@@ -75,7 +83,13 @@ pub fn folder_compare(left: &str, right: &str) -> Result<Vec<CompareEntry>, Core
     for k in keys {
         match (ltree.get(k), rtree.get(k)) {
             (Some((ls, lm)), Some((rs, rm))) => {
-                let same = ls == rs && lm == rm;
+                // Same size + same mtime is the cheap "copy" case; when the
+                // timestamps differ the content decides. A tree copied with
+                // `cp -p` keeps mtimes, but the same file written by two
+                // different tools does not, and reporting that as "modified"
+                // made folder compare (and its test) depend on fs clock
+                // granularity.
+                let same = ls == rs && (lm == rm || same_content(&l.join(k), &r.join(k)));
                 out.push(CompareEntry {
                     rel_path: k.clone(),
                     status: if same { "same" } else { "modified" },
@@ -207,9 +221,48 @@ pub fn find_duplicates(dir: &str, min_size: u64) -> Result<Vec<DuplicateGroup>, 
 mod tests {
     use super::*;
 
+    fn temp_dir(tag: &str) -> PathBuf {
+        let unique = format!(
+            "fleetfile_cmp_{}_{}_{}",
+            tag,
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        );
+        let dir = std::env::temp_dir().join(unique);
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn compare_ignores_mtime_when_content_matches() {
+        let d = temp_dir("mtime");
+        let (l, r) = (d.join("l"), d.join("r"));
+        fs::create_dir_all(&l).unwrap();
+        fs::create_dir_all(&r).unwrap();
+        fs::write(l.join("same.txt"), "x").unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        fs::write(r.join("same.txt"), "x").unwrap();
+        fs::write(l.join("changed.txt"), "v1").unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        fs::write(r.join("changed.txt"), "v2").unwrap();
+
+        let res = folder_compare(l.to_str().unwrap(), r.to_str().unwrap()).unwrap();
+        let by_path: HashMap<_, _> = res
+            .iter()
+            .map(|e| (e.rel_path.as_str(), e.status))
+            .collect();
+        assert_eq!(by_path.get("same.txt"), Some(&"same"));
+        assert_eq!(by_path.get("changed.txt"), Some(&"modified"));
+        fs::remove_dir_all(&d).unwrap();
+    }
+
     #[test]
     fn compare_finds_differences() {
-        let d = std::env::temp_dir().join(format!("fleetfile_cmp_{}", std::process::id()));
+        let d = temp_dir("diff");
         let (l, r) = (d.join("l"), d.join("r"));
         fs::create_dir_all(l.join("sub")).unwrap();
         fs::create_dir_all(r.join("sub")).unwrap();
