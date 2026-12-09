@@ -194,6 +194,13 @@
     "light": "浅色",
     "dark": "深色",
     "language": "语言",
+    "folderColor": "文件夹图标",
+    "folderColorNames": {
+      "amber": "琥珀",
+      "gray": "灰蓝",
+      "slate": "石板灰",
+      "blue": "蓝色"
+    },
     "chinese": "中文",
     "english": "English",
     "explorer": "文件浏览",

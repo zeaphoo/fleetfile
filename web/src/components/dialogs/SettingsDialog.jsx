@@ -16,7 +16,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useDialogStore } from "@/store/dialog-store";
-import { useSettingsStore } from "@/store/settings-store";
+import {
+  FOLDER_ICON_COLORS,
+  folderIconHex,
+  useSettingsStore,
+} from "@/store/settings-store";
+import { iconMaskStyle } from "@/components/FileIcon";
+import { defaultFolder, fileIconUrl } from "@/lib/file-icons";
 
 function Field({ label, children }) {
   return (
@@ -52,6 +58,34 @@ export function SettingsDialog() {
                 <SelectItem value="dark">{t("settings.dark")}</SelectItem>
               </SelectContent>
             </Select>
+          </Field>
+          <Field label={t("settings.folderColor")}>
+            <div className="flex items-center gap-2">
+              {FOLDER_ICON_COLORS.map((c) => {
+                const active = (settings.folderIconColor || "amber") === c.id;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    title={t(`settings.folderColorNames.${c.id}`)}
+                    aria-label={t(`settings.folderColorNames.${c.id}`)}
+                    aria-pressed={active}
+                    onClick={() => settings.setFolderIconColor(c.id)}
+                    className={`flex size-7 items-center justify-center rounded-md transition-shadow ${
+                      active ? "ring-2 ring-ring" : "ring-1 ring-border hover:ring-ring/50"
+                    }`}
+                  >
+                    <span
+                      className="size-4"
+                      style={{
+                        ...iconMaskStyle(fileIconUrl(defaultFolder())),
+                        backgroundColor: folderIconHex(c.id),
+                      }}
+                    />
+                  </button>
+                );
+              })}
+            </div>
           </Field>
           <Field label={t("settings.language")}>
             <Select value={settings.language} onValueChange={settings.setLanguage}>

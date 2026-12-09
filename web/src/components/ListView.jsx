@@ -7,7 +7,8 @@ import { useClipboardStore } from "@/store/clipboard-store";
 import { useFileActions } from "@/hooks/use-file-actions";
 import { useGridKeyboardNav } from "@/hooks/use-grid-nav";
 import { ExplorerContextMenu } from "@/components/ExplorerContextMenu";
-import { getFileIcon, formatSize, formatDate } from "@/lib/file-utils";
+import { FileIcon } from "@/components/FileIcon";
+import { formatSize, formatDate } from "@/lib/file-utils";
 import { sortFiles, groupFilesByDate } from "@/lib/sort-files";
 import { folderColorHex } from "@/lib/folder-colors";
 import { setDrag, getDrag, clearDrag } from "@/lib/drag-state";
@@ -40,7 +41,6 @@ const SortIcon = ({ columnKey, tab }) => {
 };
 
 const ListRow = ({ entry, index, tab, actions, selected, isCut, colored }) => {
-  const { Icon, color } = getFileIcon(entry);
   const select = (e, opts) => {
     e.stopPropagation();
     useFileStore.getState().select(entry, opts, tab.id);
@@ -71,15 +71,11 @@ const ListRow = ({ entry, index, tab, actions, selected, isCut, colored }) => {
     >
       <td className="px-2 py-1.5">
         <span className="flex items-center gap-2">
-          <span className="relative shrink-0">
-            <Icon className={`h-4 w-4 ${color}`} strokeWidth={1.5} />
-            {colored && (
-              <span
-                className="absolute -right-1 -top-1 h-2 w-2 rounded-full ring-1 ring-background"
-                style={{ backgroundColor: folderColorHex(colored) }}
-              />
-            )}
-          </span>
+          <FileIcon
+            entry={entry}
+            className="h-4 w-4"
+            color={colored ? folderColorHex(colored) : null}
+          />
           <span className="truncate">{entry.name}</span>
         </span>
       </td>

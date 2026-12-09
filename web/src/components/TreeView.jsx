@@ -4,7 +4,7 @@ import { ChevronRight, Loader2 } from "lucide-react";
 import { useFileStore } from "@/store/file-store";
 import { useFileActions } from "@/hooks/use-file-actions";
 import { ExplorerContextMenu } from "@/components/ExplorerContextMenu";
-import { getFileIcon } from "@/lib/file-utils";
+import { FileIcon } from "@/components/FileIcon";
 import { folderColorHex } from "@/lib/folder-colors";
 import { setDrag, clearDrag } from "@/lib/drag-state";
 import { api } from "@/lib/api";
@@ -26,7 +26,6 @@ function TreeRow({
   onSelect,
   onOpen,
 }) {
-  const { Icon, color } = getFileIcon(entry);
   const hasChildren = entry.is_dir;
 
   return (
@@ -76,14 +75,13 @@ function TreeRow({
       ) : (
         <span className="mr-0.5 h-5 w-5 shrink-0" />
       )}
-      <span className="relative mr-1.5 flex shrink-0 items-center justify-center">
-        <Icon className={`h-4 w-4 ${color}`} strokeWidth={1.5} />
-        {colored && (
-          <span
-            className="absolute -right-1 -top-1 h-2 w-2 rounded-full ring-1 ring-background"
-            style={{ backgroundColor: folderColorHex(colored) }}
-          />
-        )}
+      <span className="mr-1.5 flex shrink-0 items-center justify-center">
+        <FileIcon
+          entry={entry}
+          className="h-4 w-4"
+          expanded={expanded}
+          color={colored ? folderColorHex(colored) : null}
+        />
       </span>
       <span className="truncate">{entry.name}</span>
     </div>

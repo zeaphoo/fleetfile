@@ -4,6 +4,8 @@ target
 crates/**/target
 web/dist
 web/node_modules
+# icon-source checkouts (web/scripts/gen-file-icons.mjs)
+web/.cache
 app/node_modules
 app/target
 # 打包临时文件（scripts/package-*.sh 生成，结束即删除）

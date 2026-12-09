@@ -5,7 +5,8 @@ import { useFileStore } from "@/store/file-store";
 import { useDialogStore } from "@/store/dialog-store";
 import { useFileActions } from "@/hooks/use-file-actions";
 import { ExplorerContextMenu } from "@/components/ExplorerContextMenu";
-import { getFileIcon, formatSize, formatDate } from "@/lib/file-utils";
+import { FileIcon } from "@/components/FileIcon";
+import { formatSize, formatDate } from "@/lib/file-utils";
 import { sortFiles } from "@/lib/sort-files";
 import { folderColorHex } from "@/lib/folder-colors";
 import { api } from "@/lib/api";
@@ -17,8 +18,6 @@ import { api } from "@/lib/api";
  */
 
 const ColumnRow = ({ entry, isSelected, colored, onClick, onNavigate }) => {
-  const { Icon, color } = getFileIcon(entry);
-
   return (
     <button
       onClick={() => onClick(entry)}
@@ -27,15 +26,11 @@ const ColumnRow = ({ entry, isSelected, colored, onClick, onNavigate }) => {
         isSelected ? "bg-accent" : "hover:bg-accent/50"
       }`}
     >
-      <span className="relative shrink-0">
-        <Icon className={`h-4 w-4 ${color}`} strokeWidth={1.5} />
-        {colored && (
-          <span
-            className="absolute -right-1 -top-1 h-2 w-2 rounded-full ring-1 ring-background"
-            style={{ backgroundColor: folderColorHex(colored) }}
-          />
-        )}
-      </span>
+      <FileIcon
+        entry={entry}
+        className="h-4 w-4"
+        color={colored ? folderColorHex(colored) : null}
+      />
       <span className="flex-1 truncate">{entry.name}</span>
       {entry.is_dir && <ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground" />}
     </button>

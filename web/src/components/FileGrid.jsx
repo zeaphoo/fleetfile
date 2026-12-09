@@ -7,7 +7,9 @@ import { useDialogStore } from "@/store/dialog-store";
 import { useFileActions } from "@/hooks/use-file-actions";
 import { useGridKeyboardNav } from "@/hooks/use-grid-nav";
 import { ExplorerContextMenu } from "@/components/ExplorerContextMenu";
-import { getFileIcon, formatSize } from "@/lib/file-utils";
+import { FileIcon } from "@/components/FileIcon";
+import { FileThumbnail } from "@/components/FileThumbnail";
+import { formatSize } from "@/lib/file-utils";
 import { sortFiles, groupFilesByDate } from "@/lib/sort-files";
 import { folderColorHex } from "@/lib/folder-colors";
 import { setDrag, getDrag, clearDrag } from "@/lib/drag-state";
@@ -31,7 +33,6 @@ function isInsideOrSame(path, dir) {
 }
 
 function FileGridItem({ entry, index, tab, actions, selected, isCut, colored }) {
-  const { Icon, color } = getFileIcon(entry);
   const isImage = entry.file_type === "image" && !entry.is_dir;
 
   const select = (e, opts) => {
@@ -95,23 +96,19 @@ function FileGridItem({ entry, index, tab, actions, selected, isCut, colored }) 
       title={entry.path}
     >
       {isImage ? (
-        <img
+        <FileThumbnail
+          entry={entry}
           src={api.thumbnailUrl(entry.path, 128)}
-          alt={entry.name}
-          loading="lazy"
-          className="h-12 w-12 rounded object-cover"
-          draggable={false}
+          imgClassName="h-12 w-12 rounded object-cover"
+          iconClassName="h-10 w-10"
+          color={colored ? folderColorHex(colored) : null}
         />
       ) : (
-        <span className="relative">
-          <Icon className={`h-10 w-10 ${color}`} strokeWidth={1.5} />
-          {colored && (
-            <span
-              className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full ring-1 ring-background"
-              style={{ backgroundColor: folderColorHex(colored) }}
-            />
-          )}
-        </span>
+        <FileIcon
+          entry={entry}
+          className="h-10 w-10"
+          color={colored ? folderColorHex(colored) : null}
+        />
       )}
       <span className="line-clamp-2 w-full break-all text-xs">{entry.name}</span>
       <span className="text-[10px] text-muted-foreground">

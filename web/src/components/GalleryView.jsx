@@ -6,7 +6,9 @@ import { useClipboardStore } from "@/store/clipboard-store";
 import { useFileActions } from "@/hooks/use-file-actions";
 import { useGridKeyboardNav } from "@/hooks/use-grid-nav";
 import { ExplorerContextMenu } from "@/components/ExplorerContextMenu";
-import { getFileIcon, formatSize, formatDate } from "@/lib/file-utils";
+import { FileIcon } from "@/components/FileIcon";
+import { FileThumbnail } from "@/components/FileThumbnail";
+import { formatSize, formatDate } from "@/lib/file-utils";
 import { sortFiles } from "@/lib/sort-files";
 import { folderColorHex } from "@/lib/folder-colors";
 import { setDrag, getDrag, clearDrag } from "@/lib/drag-state";
@@ -30,7 +32,6 @@ const isInsideOrSame = (path, dir) => {
 };
 
 const GalleryItem = ({ entry, index, tab, actions, selected, isCut, colored }) => {
-  const { Icon, color } = getFileIcon(entry);
   const isImage = entry.file_type === "image" && !entry.is_dir;
   const isVideo = entry.file_type === "video" && !entry.is_dir;
 
@@ -97,12 +98,12 @@ const GalleryItem = ({ entry, index, tab, actions, selected, isCut, colored }) =
       {/* Large preview area */}
       <div className="relative flex h-36 items-center justify-center overflow-hidden bg-muted/30">
         {isImage ? (
-          <img
+          <FileThumbnail
+            entry={entry}
             src={api.thumbnailUrl(entry.path, 256)}
-            alt={entry.name}
-            loading="lazy"
-            className="h-full w-full object-cover"
-            draggable={false}
+            imgClassName="h-full w-full object-cover"
+            iconClassName="h-16 w-16"
+            color={colored ? folderColorHex(colored) : null}
           />
         ) : isVideo ? (
           <video
@@ -111,15 +112,11 @@ const GalleryItem = ({ entry, index, tab, actions, selected, isCut, colored }) =
             preload="metadata"
           />
         ) : (
-          <span className="relative">
-            <Icon className={`h-16 w-16 ${color}`} strokeWidth={1.2} />
-            {colored && (
-              <span
-                className="absolute -right-1 -top-1 h-3 w-3 rounded-full ring-1 ring-background"
-                style={{ backgroundColor: folderColorHex(colored) }}
-              />
-            )}
-          </span>
+          <FileIcon
+            entry={entry}
+            className="h-16 w-16"
+            color={colored ? folderColorHex(colored) : null}
+          />
         )}
         {entry.is_dir && (
           <div className="absolute inset-0 flex items-center justify-center bg-background/60 opacity-0 transition-opacity group-hover:opacity-100">

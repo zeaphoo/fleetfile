@@ -194,6 +194,13 @@
     "light": "Light",
     "dark": "Dark",
     "language": "Language",
+    "folderColor": "Folder icons",
+    "folderColorNames": {
+      "amber": "Amber",
+      "gray": "Blue grey",
+      "slate": "Slate",
+      "blue": "Blue"
+    },
     "chinese": "中文",
     "english": "English",
     "explorer": "File Browser",

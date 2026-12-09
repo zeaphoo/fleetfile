@@ -13,9 +13,25 @@ function load() {
   return { ...DEFAULTS };
 }
 
+/**
+ * Colour of the generic folder icon (directories the icon theme has no
+ * specific badge for). Named folders such as `.git` or `src` keep the colours
+ * the theme ships.
+ */
+export const FOLDER_ICON_COLORS = [
+  { id: "amber", hex: "#e0a94a" },
+  { id: "gray", hex: "#90a4ae" },
+  { id: "slate", hex: "#8a94a6" },
+  { id: "blue", hex: "#42a5f5" },
+];
+
+export const folderIconHex = (id) =>
+  (FOLDER_ICON_COLORS.find((c) => c.id === id) || FOLDER_ICON_COLORS[0]).hex;
+
 const DEFAULTS = {
   theme: "light", // 'light' | 'dark'
   language: "zh", // 'zh' | 'en'
+  folderIconColor: "amber", // one of FOLDER_ICON_COLORS
   defaultView: "grid", // 'grid' | 'list'
   defaultSort: "name",
   restoreSession: true,
@@ -46,6 +62,15 @@ export const useSettingsStore = create((set, get) => ({
   setLanguage(lang) {
     setLanguage(lang);
     set({ language: lang });
+    try {
+      localStorage.setItem(KEY, JSON.stringify(get()));
+    } catch {
+      /* noop */
+    }
+  },
+
+  setFolderIconColor(id) {
+    set({ folderIconColor: id });
     try {
       localStorage.setItem(KEY, JSON.stringify(get()));
     } catch {
