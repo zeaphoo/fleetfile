@@ -1,4 +1,5 @@
-import { entryIcon, fileIconUrl, defaultFolder } from "@/lib/file-icons";
+import { useState } from "react";
+import { entryIcon, fileIconUrl, defaultFile, defaultFolder } from "@/lib/file-icons";
 import { useSettingsStore, folderIconHex } from "@/store/settings-store";
 
 /** CSS mask so a single-colour silhouette can be tinted with any colour. */
@@ -32,6 +33,7 @@ export const iconMaskStyle = (url) => {
 export function FileIcon({ entry, className = "h-4 w-4", color = null, expanded = false }) {
   const icon = entryIcon(entry, { expanded });
   const folderIconColor = useSettingsStore((s) => s.folderIconColor);
+  const [broken, setBroken] = useState(false);
 
   if (entry?.is_dir && !color && icon === defaultFolder(expanded)) {
     return (
@@ -43,10 +45,23 @@ export function FileIcon({ entry, className = "h-4 w-4", color = null, expanded 
     );
   }
 
+  // A missing asset (stale build, partial deploy) would otherwise leave the
+  // browser's broken-image glyph in the grid; degrade to the generic file shape.
+  if (broken) {
+    return (
+      <span
+        aria-hidden="true"
+        className={`inline-block shrink-0 bg-muted-foreground/40 ${className}`}
+        style={iconMaskStyle(fileIconUrl(defaultFile))}
+      />
+    );
+  }
+
   return (
     <span className={`relative inline-block shrink-0 ${className}`}>
       <img
         src={fileIconUrl(icon)}
+        onError={() => setBroken(true)}
         alt=""
         aria-hidden="true"
         draggable={false}

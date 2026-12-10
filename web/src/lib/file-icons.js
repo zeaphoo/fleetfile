@@ -26,6 +26,9 @@ export function folderIcon(name, { expanded = false } = {}) {
   return map[normalizeFolder(name || "")] || fallback;
 }
 
+/** The generic file shape, used as the last-resort fallback. */
+export const defaultFile = manifest.file;
+
 /** The plain folder shape used for every directory without a badge. */
 export const defaultFolder = (expanded = false) => (expanded ? manifest.folderOpen : manifest.folder);
 
