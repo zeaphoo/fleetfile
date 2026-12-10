@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::io::Read as _;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -45,7 +45,35 @@ struct AppState {
     /// Persistent preferences (per-folder view settings, folder colors).
     prefs: Arc<settings::SettingsStore>,
     /// Renderer heartbeats: `client` label -> last beat.
-    heartbeats: Arc<Mutex<HashMap<String, Instant>>>,
+    heartbeats: Arc<Mutex<HashMap<String, Beat>>>,
+    /// Long-running file operations currently in flight.
+    ops: Arc<AtomicUsize>,
+}
+
+/// One renderer heartbeat: when it arrived, and the UI language of that page.
+struct Beat {
+    at: Instant,
+    /// The page's UI language (`localStorage["fleetfile:lang"]` or
+    /// `navigator.language`). Only ever used to pick one of the shell's
+    /// built-in strings.
+    lang: Option<String>,
+}
+
+/// RAII counter for long-running operations, so `/api/desktop/running` can tell
+/// the desktop shell not to quit silently in the middle of a copy.
+struct OpGuard(Arc<AtomicUsize>);
+
+impl OpGuard {
+    fn begin(state: &AppState) -> Self {
+        state.ops.fetch_add(1, Ordering::SeqCst);
+        Self(Arc::clone(&state.ops))
+    }
+}
+
+impl Drop for OpGuard {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
 }
 
 struct WatchHub {
@@ -294,6 +322,9 @@ async fn drive_progress_op<F>(state: AppState, op: Option<String>, work: F) -> A
 where
     F: FnOnce(&ProgressRc) -> Result<(), fleetfile_core::CoreError> + Send + 'static,
 {
+    // copy/move/compress/extract all land here; the shell warns before quitting
+    // while one of them is still running.
+    let _busy = OpGuard::begin(&state);
     let op = op.unwrap_or_else(|| next_op_id(&state));
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<ProgressMsg>();
     let events_tx = state.events.clone();
@@ -646,8 +677,10 @@ async fn archive_info(
 }
 
 async fn hash_file(
+    State(state): State<AppState>,
     Query(q): Query<HashQuery>,
 ) -> Result<Json<fleetfile_core::HashInfo>, (StatusCode, Json<ErrorResponse>)> {
+    let _busy = OpGuard::begin(&state);
     let path = q.path;
     let algo = q.algo.unwrap_or_else(|| "sha256".into());
     tokio::task::spawn_blocking(move || fleetfile_core::hash_file(&path, &algo))
@@ -669,8 +702,10 @@ async fn office_text(
 }
 
 async fn folder_compare(
+    State(state): State<AppState>,
     Json(req): Json<FolderCompareRequest>,
 ) -> Result<Json<Vec<fleetfile_core::CompareEntry>>, (StatusCode, Json<ErrorResponse>)> {
+    let _busy = OpGuard::begin(&state);
     let left = req.left;
     let right = req.right;
     tokio::task::spawn_blocking(move || fleetfile_core::folder_compare(&left, &right))
@@ -681,8 +716,10 @@ async fn folder_compare(
 }
 
 async fn duplicates(
+    State(state): State<AppState>,
     Json(req): Json<DuplicatesRequest>,
 ) -> Result<Json<Vec<fleetfile_core::DuplicateGroup>>, (StatusCode, Json<ErrorResponse>)> {
+    let _busy = OpGuard::begin(&state);
     let dir = req.dir;
     let min_size = req.min_size.unwrap_or(0);
     tokio::task::spawn_blocking(move || fleetfile_core::find_duplicates(&dir, min_size))
@@ -974,16 +1011,41 @@ async fn health() -> Json<serde_json::Value> {
     }))
 }
 
+/// BCP-47 tags are short; anything longer is not a locale we can use.
+const MAX_LANG_LEN: usize = 35;
+/// Keep the beat map bounded: only desktop pages beat, and a stray caller must
+/// not be able to grow it.
+const MAX_CLIENTS: usize = 16;
+
 #[derive(Deserialize)]
 struct AliveQuery {
     client: Option<String>,
+    /// The page's UI language (`localStorage["fleetfile:lang"]` or
+    /// `navigator.language`).
+    lang: Option<String>,
 }
 
-fn alive_client(query: AliveQuery) -> String {
+fn alive_client(query: &AliveQuery) -> String {
     query
         .client
+        .clone()
         .filter(|client| !client.is_empty())
         .unwrap_or_else(|| "main".to_string())
+}
+
+/// Keep only a plausible BCP-47 tag; anything else is ignored by the shell.
+fn lang_tag(value: Option<&str>) -> Option<String> {
+    let value = value?.trim();
+    if value.is_empty() || value.len() > MAX_LANG_LEN {
+        return None;
+    }
+    if !value
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        return None;
+    }
+    Some(value.to_string())
 }
 
 /// Renderer heartbeat: the shell injects a 1 Hz POST from the main window and
@@ -992,9 +1054,18 @@ async fn desktop_alive_post(
     State(state): State<AppState>,
     Query(query): Query<AliveQuery>,
 ) -> Json<serde_json::Value> {
-    let client = alive_client(query);
+    let client = alive_client(&query);
     if let Ok(mut beats) = state.heartbeats.lock() {
-        beats.insert(client.clone(), Instant::now());
+        if beats.len() >= MAX_CLIENTS && !beats.contains_key(&client) {
+            beats.clear();
+        }
+        beats.insert(
+            client.clone(),
+            Beat {
+                at: Instant::now(),
+                lang: lang_tag(query.lang.as_deref()),
+            },
+        );
     }
     Json(json!({ "client": client, "alive": true, "ageMs": 0 }))
 }
@@ -1003,13 +1074,33 @@ async fn desktop_alive(
     State(state): State<AppState>,
     Query(query): Query<AliveQuery>,
 ) -> Json<serde_json::Value> {
-    let client = alive_client(query);
-    let age = state
+    let client = alive_client(&query);
+    let age = state.heartbeats.lock().ok().and_then(|beats| {
+        beats
+            .get(&client)
+            .map(|beat| beat.at.elapsed().as_millis() as u64)
+    });
+    Json(json!({ "client": client, "alive": age.is_some(), "ageMs": age }))
+}
+
+/// `GET /api/desktop/running`: work the desktop shell would interrupt by
+/// quitting.
+///
+/// Closing the main window quits FleetFile, but a running terminal session or a
+/// file operation (copy/move/compress/extract/hash/compare/duplicates) should
+/// not disappear silently, so the shell asks first. The response only lists
+/// session ids, a counter and the page language: no paths, no content.
+async fn desktop_running(State(state): State<AppState>) -> Json<serde_json::Value> {
+    let lang = state
         .heartbeats
         .lock()
         .ok()
-        .and_then(|beats| beats.get(&client).map(|at| at.elapsed().as_millis() as u64));
-    Json(json!({ "client": client, "alive": age.is_some(), "ageMs": age }))
+        .and_then(|beats| beats.get("main").and_then(|beat| beat.lang.clone()));
+    Json(json!({
+        "sessions": state.pty_hub.session_ids(),
+        "operations": state.ops.load(Ordering::SeqCst),
+        "lang": lang,
+    }))
 }
 
 // ── Main ───────────────────────────────────────────────────────────────────
@@ -1165,6 +1256,7 @@ async fn main() {
         pty_hub: pty::PtyHub::default(),
         prefs: Arc::new(prefs),
         heartbeats: Arc::new(Mutex::new(HashMap::new())),
+        ops: Arc::new(AtomicUsize::new(0)),
     };
 
     let api = Router::new()
@@ -1173,6 +1265,7 @@ async fn main() {
             "/desktop/alive",
             get(desktop_alive).post(desktop_alive_post),
         )
+        .route("/desktop/running", get(desktop_running))
         .route("/read-dir", get(read_dir))
         .route("/drives", get(list_drives))
         .route("/user-dirs", get(user_dirs))

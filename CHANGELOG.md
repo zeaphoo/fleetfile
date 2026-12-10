@@ -5,6 +5,59 @@ All notable changes are documented here. Format follows
 [Semantic Versioning](https://semver.org/). Release tags are `v<version>`.
 English section first, 中文在后。
 
+## [Unreleased]
+
+### English
+
+**Closing the window now quits FleetFile, and quitting asks first when work is
+still running.** The tray icon was the only way to quit before, so closing the
+window left an invisible `fleetfile` server (and any running copy or terminal)
+behind — and on GNOME the tray icon is often not there at all. FleetFile is a
+foreground app: its window is the whole app.
+
+#### Changed
+
+- Closing the main window quits. If a terminal session or a file operation
+  (copy/move/compress/extract/hash/compare/duplicates) is still running, a
+  native dialog asks first; cancel leaves the window exactly as it was. The
+  dialog follows the language picked in the app, not the system language.
+- macOS Cmd+Q and log-out/shutdown go through the same confirmation; a window
+  rebuild by the watchdog is never mistaken for a quit.
+- The tray icon, its menu, "start at login" and "close to tray" are gone
+  (`desktop.toml` is now schema 2 and only stores `port`). A login item left over
+  from the tray era is removed on startup.
+- Shell status, failure hints and buttons are localized (English / 简体中文)
+  instead of being Chinese-only.
+
+#### Fixed
+
+- Quitting with a running operation no longer kills it silently: the shell
+  reports what would be interrupted before cleaning up the process tree.
+
+---
+
+### 中文
+
+**关闭窗口即退出；有任务在跑时先确认。** 以前只有托盘菜单能退出，关掉窗口会留下
+一个看不见的 `fleetfile` 服务（以及正在进行的复制或终端），而 GNOME 上经常根本
+没有托盘图标。FleetFile 是前台应用：窗口就是整个应用。
+
+#### 变更
+
+- 关闭主窗口即退出。若还有终端会话或文件操作（复制/移动/压缩/解压/摘要/比较/
+  查重）在跑，先弹原生对话框确认；取消则窗口原样保留。对话框跟随应用内选择的
+  语言，而不是系统语言。
+- macOS Cmd+Q 与注销/关机走同一套确认；看门狗重建窗口不会被误判成用户退出。
+- 托盘图标与菜单、“开机自启动”、“关闭到托盘”全部下线（`desktop.toml` 升到
+  schema 2，只保留 `port`）。托盘时代遗留的登录项会在启动时摘掉。
+- 外壳的状态、失败提示与按钮改为中英双语，不再只有中文。
+
+#### 修复
+
+- 有操作在跑时退出不再静默中断：外壳会先说明将被中断的任务，再清理进程树。
+
+---
+
 ## [0.1.0] - 2026-12-08
 
 ### English

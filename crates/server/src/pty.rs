@@ -151,6 +151,13 @@ impl PtyHub {
         }
     }
 
+    /// Ids of the live terminal sessions, for `/api/desktop/running`.
+    pub fn session_ids(&self) -> Vec<String> {
+        let mut ids: Vec<String> = self.sessions.lock().unwrap().keys().cloned().collect();
+        ids.sort();
+        ids
+    }
+
     pub fn kill_all(&self) {
         let ids: Vec<String> = self.sessions.lock().unwrap().keys().cloned().collect();
         for id in ids {

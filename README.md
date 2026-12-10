@@ -90,7 +90,7 @@ FleetFile is an open-source file manager built around three ideas:
 
 - Light / dark themes, `en` and `zh` locales
 - Settings page, per-directory view preferences, folder color tags
-- **Tray menu**, start at login, close-to-tray, single instance
+- Single instance, and closing the window quits — with a native confirmation when a terminal session or a file operation is still running
 - **Watchdog** that reloads the window if the renderer stalls, and a health check before the window ever loads
 - Zero telemetry, no account, fully offline — local-first and self-contained
 
@@ -174,6 +174,8 @@ packaging/       artifact manifest, environment variables, signing notes
 ```
 
 The desktop shell holds **no filesystem privileges**: it starts the server, waits for `/api/health` to confirm the port belongs to FleetFile, then loads `http://127.0.0.1:<port>/` in the system webview. Restarts use backoff, child process trees are cleaned up on quit, and logs rotate at 5 MB.
+
+It is a foreground app: closing the main window quits. Before quitting it asks `/api/desktop/running` and, when a terminal session or a file operation (copy/move/compress/extract/hash/compare/duplicates) is still in flight, shows a native confirmation whose language follows the one picked in the UI. The watchdog rebuilds the window with `destroy()`, so a stalled renderer is never mistaken for a user quit.
 
 ## Development
 
