@@ -18,7 +18,7 @@
     "modified": "修改时间",
     "items": "个项目",
     "recentModified": "最近修改 {{time}}",
-    "home": "主页"
+    "home": "主目录"
   },
   "nav": {
     "back": "后退",
