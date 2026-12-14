@@ -33,6 +33,28 @@ foreground app: its window is the whole app.
 
 - Quitting with a running operation no longer kills it silently: the shell
   reports what would be interrupted before cleaning up the process tree.
+- **Opening a folder full of photos no longer pegs the CPU.** Thumbnails had no
+  cache at all: every visit decoded the original image again (~48 ms per photo
+  on this machine, ~200 ms for a 9 MB one) and re-encoded a PNG, with no
+  `ETag`/`Cache-Control` so the browser could not reuse anything either. They
+  are now stored under the OS cache dir keyed by path + size + mtime + length,
+  served with a strong `ETag` and `Cache-Control: immutable` (the tile URL
+  carries `&v=<mtime>`, so an edited file gets a new URL), and decoding is
+  capped at 8 concurrent requests. Warm re-visits drop from ~53 CPU-seconds to
+  ~50 ms for 45 images.
+- Drives are listed once per device: bind mounts / btrfs subvolumes / `/dev/mapper`
+  aliases no longer appear as extra disks, and internal mounts (`/boot`,
+  `/boot/efi`, `/snap`, `/var/snap`, …) are filtered out.
+- Quick-access folders follow the localized XDG dirs (`~/下载`, `~/桌面`, …) by
+  reading `~/.config/user-dirs.dirs` instead of only `XDG_*_DIR` env vars, so
+  clicking them no longer reports a missing directory on non-English systems.
+- Splitting panes no longer leaks operations into the other pane: pane/tab ids
+  are random (they used to collide with restored session ids after a reload) and
+  the active pane is set on pointer-down, before child handlers run.
+- The view switcher shows one icon instead of two, and the last tab no longer
+  renders a close button that does nothing (with two panes it now collapses the
+  pane); `Ctrl/Cmd+W` and `Ctrl/Cmd+T` close/open tabs. "Home" is “主目录”, not
+  “主页”.
 
 ---
 
@@ -55,6 +77,20 @@ foreground app: its window is the whole app.
 #### 修复
 
 - 有操作在跑时退出不再静默中断：外壳会先说明将被中断的任务，再清理进程树。
+- **打开图片目录不再把 CPU 打满。** 缩略图此前没有任何缓存：每次进入目录都重新
+  解码原图（本机约 48 ms/张，9 MB 的图要 200 ms 以上）再编码成 PNG，响应也不带
+  `ETag`/`Cache-Control`，浏览器同样无法复用。现在按“路径 + 尺寸 + mtime + 长度”
+  存到系统缓存目录，响应带强 `ETag` 与 `Cache-Control: immutable`（图块 URL 带
+  `&v=<mtime>`，文件改动自然是新 URL），解码并发限制为 8。45 张图重访从约 53
+  CPU 秒降到约 50 ms。
+- 磁盘按设备去重：bind mount、btrfs 子卷、`/dev/mapper` 别名不再多列出几块“磁盘”，
+  并过滤 `/boot`、`/boot/efi`、`/snap`、`/var/snap` 等系统挂载点。
+- 快速访问目录改为读取 `~/.config/user-dirs.dirs`，支持本地化目录名（`~/下载`、
+  `~/桌面` 等），不再只认 `XDG_*_DIR` 环境变量，点进去不会提示目录不存在。
+- 分栏不再互相串扰：pane/tab 的 id 改为随机（旧实现刷新后会和恢复出来的会话 id
+  撞号），激活分栏改为在 pointer-down 时设置，早于子元素的事件处理。
+- 视图切换器只显示一个图标；最后一个标签不再显示点了没反应的关闭按钮（双分栏时
+  关闭会收起该分栏），并补上 `Ctrl/Cmd+W`、`Ctrl/Cmd+T`；“Home”文案改为「主目录」。
 
 ---
 
