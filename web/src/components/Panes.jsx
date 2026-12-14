@@ -38,6 +38,11 @@ function PaneView({ pane }) {
   return (
     <div
       className="flex min-w-0 flex-1 flex-col overflow-hidden"
+      // 用捕获阶段标激活分栏：子元素的 onClick / 右键菜单处理函数先于
+      // 外层的冒泡 onClick 执行，若等到冒泡时才切换，
+      // 一次操作会落到“上一个”激活的分栏上。
+      onPointerDownCapture={() => store.setActivePane(pane.id)}
+      onFocusCapture={() => store.setActivePane(pane.id)}
       onClick={() => store.setActivePane(pane.id)}
     >
       <TabBar pane={pane} />

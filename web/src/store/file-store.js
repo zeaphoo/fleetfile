@@ -2,11 +2,9 @@ import { create } from "zustand";
 import { api, errMsg } from "@/lib/api";
 import { syncWatches } from "@/lib/ws";
 import { usePlacesStore } from "@/store/places-store";
+import { uid, claimUniqueIds } from "@/store/ids";
 
 const SESSION_KEY = "fleetfile:session";
-
-let idSeq = 1;
-const uid = (prefix) => `${prefix}${idSeq++}`;
 
 const makeTab = () => {
   // Apply user defaults (from settings) to freshly created tabs.
@@ -232,6 +230,7 @@ export const useFileStore = create((set, get) => {
             activeTabId: p.activeTabId,
             tabs: p.tabs.map((t) => ({ ...makeTab(), ...t })),
           }));
+          claimUniqueIds(panes);
           activePaneId = saved.activePaneId;
           if (!panes.some((p) => p.id === activePaneId)) activePaneId = panes[0].id;
         } else {
