@@ -161,7 +161,7 @@ export function NavBar({ onToggleTerminal }) {
         <>
           <Select value={tab.viewMode} onValueChange={(v) => store.setViewMode(v)}>
             <SelectTrigger className="h-7 w-28 shrink-0 text-xs">
-              <LayoutGrid className="mr-1 h-3.5 w-3.5" />
+              {/* 图标由选中项的 SelectItem 内容自动镜像，这里不要再加，否则会重复 */}
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
