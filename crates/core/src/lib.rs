@@ -30,7 +30,9 @@ pub use ops::{
 pub use rar::{compress_rar_with_progress, extract_rar_with_progress, list_rar};
 pub use sevenz::{compress_7z_with_progress, extract_7z_with_progress, list_7z};
 pub use templates::{list_templates, FileTemplate};
-pub use thumb::make_thumbnail;
+pub use thumb::{
+    make_thumbnail, make_thumbnail_cached, thumbnail_cache_dir, thumbnail_etag, Thumbnail,
+};
 
 /// Owned progress callback: `false` aborts the running operation. Used where a
 /// caller must hand the callback into `'static` storage (the RAR extraction

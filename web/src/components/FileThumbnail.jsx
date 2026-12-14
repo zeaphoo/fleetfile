@@ -32,6 +32,7 @@ export function FileThumbnail({ entry, src, imgClassName, iconClassName, color =
       alt=""
       aria-hidden="true"
       loading="lazy"
+      decoding="async"
       draggable={false}
       onError={() => setFailed(true)}
       className={imgClassName}

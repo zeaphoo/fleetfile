@@ -100,7 +100,7 @@ const GalleryItem = ({ entry, index, tab, actions, selected, isCut, colored }) =
         {isImage ? (
           <FileThumbnail
             entry={entry}
-            src={api.thumbnailUrl(entry.path, 256)}
+            src={api.thumbnailUrl(entry.path, 256, entry.modified)}
             imgClassName="h-full w-full object-cover"
             iconClassName="h-16 w-16"
             color={colored ? folderColorHex(colored) : null}

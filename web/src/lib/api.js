@@ -110,8 +110,13 @@ export const api = {
   readTextFile: (path) =>
     request(`${BASE}/text-file?path=${encodeURIComponent(path)}`),
 
-  thumbnailUrl: (path, size = 128) =>
-    `${BASE}/thumbnail?path=${encodeURIComponent(path)}&size=${size}`,
+  // `version` (entry.modified) makes the URL immutable: a changed file gets a
+  // new URL, so the browser can cache thumbnails forever instead of re-asking
+  // the server (which would re-decode the image) on every visit.
+  thumbnailUrl: (path, size = 128, version = null) => {
+    const url = `${BASE}/thumbnail?path=${encodeURIComponent(path)}&size=${size}`;
+    return version == null ? url : `${url}&v=${encodeURIComponent(version)}`;
+  },
 
   bulkRename: (dir, files, rules, dryRun = false) =>
     request(`${BASE}/bulk-rename`, {

@@ -99,7 +99,7 @@ function ContentItem({ entry, index, tab, actions, selected, isCut, colored }) {
         {isImage ? (
           <FileThumbnail
             entry={entry}
-            src={api.thumbnailUrl(entry.path, 96)}
+            src={api.thumbnailUrl(entry.path, 96, entry.modified)}
             imgClassName="h-full w-full object-cover"
             iconClassName="h-9 w-9"
             color={colored ? folderColorHex(colored) : null}

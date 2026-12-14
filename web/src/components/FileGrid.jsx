@@ -98,7 +98,7 @@ function FileGridItem({ entry, index, tab, actions, selected, isCut, colored }) 
       {isImage ? (
         <FileThumbnail
           entry={entry}
-          src={api.thumbnailUrl(entry.path, 128)}
+          src={api.thumbnailUrl(entry.path, 128, entry.modified)}
           imgClassName="h-12 w-12 rounded object-cover"
           iconClassName="h-10 w-10"
           color={colored ? folderColorHex(colored) : null}

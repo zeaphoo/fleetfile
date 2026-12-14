@@ -12,8 +12,8 @@ use axum::{
         ws::{Message, WebSocket},
         Query, State, WebSocketUpgrade,
     },
-    http::{header, StatusCode},
-    response::{IntoResponse, Json},
+    http::{header, HeaderMap, StatusCode},
+    response::{IntoResponse, Json, Response},
     routing::{get, post, put},
     Router,
 };
@@ -48,6 +48,8 @@ struct AppState {
     heartbeats: Arc<Mutex<HashMap<String, Beat>>>,
     /// Long-running file operations currently in flight.
     ops: Arc<AtomicUsize>,
+    /// Bound on concurrent (CPU-heavy) thumbnail decodes.
+    thumbs: Arc<tokio::sync::Semaphore>,
 }
 
 /// One renderer heartbeat: when it arrived, and the UI language of that page.
@@ -232,6 +234,10 @@ struct TrashPathRequest {
 struct ThumbQuery {
     path: String,
     size: Option<u32>,
+    /// Content version (`entry.modified`). When present the response is marked
+    /// immutable, so the browser never revalidates a thumbnail of a file it has
+    /// already seen at that version.
+    v: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -574,16 +580,87 @@ async fn restore_trash_by_path(Json(req): Json<TrashPathRequest>) -> AppResult {
     Ok(Json(serde_json::json!(null)))
 }
 
+/// How many thumbnails may be decoded at the same time. Decoding is CPU-bound
+/// (a 9 MB photo takes ~200 ms), so leaving it unbounded saturates every core
+/// when a folder of images is opened.
+fn thumbnail_permits() -> usize {
+    std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(4)
+        .clamp(1, 8)
+}
+
 async fn thumbnail(
+    State(state): State<AppState>,
     Query(q): Query<ThumbQuery>,
-) -> Result<impl IntoResponse, (StatusCode, Json<ErrorResponse>)> {
+    headers: HeaderMap,
+) -> Response {
     let path = q.path;
-    let size = q.size.unwrap_or(128);
-    let bytes = tokio::task::spawn_blocking(move || fleetfile_core::make_thumbnail(&path, size))
-        .await
-        .map_err(|e| err(e))?
-        .map_err(err)?;
-    Ok((StatusCode::OK, [(header::CONTENT_TYPE, "image/png")], bytes))
+    let size = q.size.unwrap_or(128).clamp(32, 512);
+
+    // Answer revalidation from metadata alone: no decode when the client
+    // already has this version.
+    let Some(etag) = fleetfile_core::thumbnail_etag(&path, size) else {
+        return (
+            StatusCode::NOT_FOUND,
+            [(header::CONTENT_TYPE, "application/json")],
+            format!(
+                "{{\"error\":\"not a thumbnailable file: {}\"}}",
+                path.escape_default()
+            ),
+        )
+            .into_response();
+    };
+    let quoted = format!("\"{etag}\"");
+    // With a `v=` version in the URL the bytes for that URL can never change,
+    // so the browser may keep them forever; without it, revalidate (cheap 304).
+    let cache_control = if q.v.is_some() {
+        "public, max-age=31536000, immutable"
+    } else {
+        "no-cache"
+    };
+    let matches = headers
+        .get(header::IF_NONE_MATCH)
+        .and_then(|v| v.to_str().ok())
+        .map(|v| v.split(',').any(|t| t.trim() == quoted))
+        .unwrap_or(false);
+
+    if matches {
+        return (
+            StatusCode::NOT_MODIFIED,
+            [
+                (header::ETAG, quoted),
+                (header::CACHE_CONTROL, cache_control.to_string()),
+            ],
+            Body::empty(),
+        )
+            .into_response();
+    }
+
+    let permit = Arc::clone(&state.thumbs).acquire_owned().await;
+    let result =
+        tokio::task::spawn_blocking(move || fleetfile_core::make_thumbnail_cached(&path, size))
+            .await;
+    drop(permit);
+
+    match result {
+        Ok(Ok(thumb)) => (
+            StatusCode::OK,
+            [
+                (header::CONTENT_TYPE, "image/png".to_string()),
+                (header::ETAG, quoted),
+                (header::CACHE_CONTROL, cache_control.to_string()),
+                (
+                    header::HeaderName::from_static("x-thumb-cache"),
+                    if thumb.cache_hit { "hit" } else { "miss" }.to_string(),
+                ),
+            ],
+            thumb.bytes,
+        )
+            .into_response(),
+        Ok(Err(e)) => err(e).into_response(),
+        Err(e) => err(e).into_response(),
+    }
 }
 
 async fn bulk_rename(
@@ -1257,6 +1334,7 @@ async fn main() {
         prefs: Arc::new(prefs),
         heartbeats: Arc::new(Mutex::new(HashMap::new())),
         ops: Arc::new(AtomicUsize::new(0)),
+        thumbs: Arc::new(tokio::sync::Semaphore::new(thumbnail_permits())),
     };
 
     let api = Router::new()
