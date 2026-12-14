@@ -58,6 +58,18 @@ export function useShortcuts({ paletteOpen, setPaletteOpen, setQuickLook, quickL
         e.preventDefault();
         return useFileStore.getState().refresh();
       }
+      if (ctrl && key === "t") {
+        e.preventDefault();
+        const s = useFileStore.getState();
+        return s.newTab(s.activePane()?.id);
+      }
+      if (ctrl && key === "w") {
+        e.preventDefault();
+        const s = useFileStore.getState();
+        const pane = s.activePane();
+        // 最后一个 tab 关闭 = 收起该分栏；只剩一个分栏时什么也不做
+        return s.closeTab(pane?.id, pane?.activeTabId);
+      }
 
       if (e.key === " " && !paletteOpen && !quickLookOpen) {
         // Quick Look: space opens the preview of the selected file

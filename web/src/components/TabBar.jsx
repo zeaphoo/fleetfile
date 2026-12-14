@@ -13,6 +13,9 @@ export function TabBar({ pane }) {
   const { t } = useTranslation();
   const store = useFileStore();
   const paneCount = store.panes?.length || 0;
+  // 最后一个 tab：只有存在其它分栏时才可关闭（关闭 = 收起该分栏），
+  // 否则不渲染关闭按钮，而不是画一个点了没反应的按钮。
+  const canCloseLastTab = paneCount > 1;
 
   return (
     <div className="flex items-center gap-1 border-b bg-muted/20 px-1 py-0.5 text-xs">
@@ -36,13 +39,15 @@ export function TabBar({ pane }) {
                 ) : null}
                 <span className="truncate">{tabLabel(tab, t)}</span>
               </button>
-              <button
-                className="shrink-0 rounded p-0.5 opacity-0 hover:bg-foreground/10 group-hover:opacity-100"
-                onClick={() => store.closeTab(pane.id, tab.id)}
-                title={t("common.close")}
-              >
-                <X className="h-3 w-3" />
-              </button>
+              {(pane.tabs.length > 1 || canCloseLastTab) && (
+                <button
+                  className="shrink-0 rounded p-0.5 opacity-0 hover:bg-foreground/10 group-hover:opacity-100"
+                  onClick={() => store.closeTab(pane.id, tab.id)}
+                  title={pane.tabs.length > 1 ? t("common.close") : t("nav.closePane")}
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              )}
             </div>
           );
         })}

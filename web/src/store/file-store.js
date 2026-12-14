@@ -471,8 +471,15 @@ export const useFileStore = create((set, get) => {
     closeTab(paneId, tabId) {
       const s = get();
       const pane = findPane(s, paneId);
-      if (!pane || pane.tabs.length <= 1) return;
+      if (!pane) return;
       const idx = pane.tabs.findIndex((t) => t.id === tabId);
+      if (idx < 0) return;
+      // 分栏的最后一个 tab：还有别的分栏时把它收起来，只剩一个分栏时
+      // 保持不动（TabBar 也不会给最后一个 tab 显示关闭按钮）。
+      if (pane.tabs.length <= 1) {
+        if ((s.panes?.length || 0) > 1) get().closePane(pane.id);
+        return;
+      }
       const tabs = pane.tabs.filter((t) => t.id !== tabId);
       const activeTabId =
         pane.activeTabId === tabId
