@@ -25,6 +25,21 @@ export default function App() {
   const [quickLook, setQuickLook] = useState(null);
   const [notice, setNotice] = useState(null); // { text, ts }
   const [terminalOpen, setTerminalOpen] = useState(false);
+  const [rightPanelOpen, setRightPanelOpen] = useState(() => {
+    try {
+      return localStorage.getItem("fleetfile:rightPanelOpen") === "1";
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("fleetfile:rightPanelOpen", rightPanelOpen ? "1" : "0");
+    } catch {
+      /* noop */
+    }
+  }, [rightPanelOpen]);
 
   useShortcuts({ paletteOpen, setPaletteOpen, setQuickLook, quickLookOpen: !!quickLook });
 
@@ -103,12 +118,27 @@ export default function App() {
         <div className="flex flex-1 overflow-hidden">
           <Sidebar />
           <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
-            <NavBar onToggleTerminal={() => setTerminalOpen((v) => !v)} />
-            <Panes />
-            {terminalOpen && <TerminalPanel onClose={() => setTerminalOpen(false)} />}
+            <NavBar
+              terminalOpen={terminalOpen}
+              onToggleTerminal={() => setTerminalOpen((v) => !v)}
+              rightPanelOpen={rightPanelOpen}
+              onToggleRightPanel={() => setRightPanelOpen((v) => !v)}
+            />
+            <div className="flex min-h-0 flex-1 overflow-hidden">
+              <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+                <Panes />
+                <TerminalPanel
+                  open={terminalOpen}
+                  onClose={() => setTerminalOpen(false)}
+                />
+              </div>
+              <RightPanel
+                open={rightPanelOpen}
+                onClose={() => setRightPanelOpen(false)}
+              />
+            </div>
             <StatusBar notice={notice} onDismissNotice={() => setNotice(null)} />
           </main>
-          <RightPanel />
         </div>
       </div>
       <ProgressOverlay />

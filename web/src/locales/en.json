@@ -237,7 +237,19 @@
     "failed": "Operation failed"
   },
   "rightpanel": {
-    "placeholder": "File info & preview\n(planned)"
+    "title": "Info & preview",
+    "close": "Close info panel",
+    "resize": "Drag to resize panel",
+    "folder": "Current folder",
+    "items": "{{count}} items",
+    "selectHint": "Select a file to see its preview and details",
+    "multi": "{{count}} items selected",
+    "multiHint": "Select a single file to see its preview and details",
+    "unsupported": "Preview is not available for this file type",
+    "textTooLarge": "File is large; press Space for Quick Look",
+    "openPreview": "Open preview",
+    "properties": "Properties",
+    "directory": "Folder"
   },
   "dateGroup": {
     "today": "Today",
@@ -249,6 +261,11 @@
     "older": "Older"
   },
   "terminal": {
-    "title": "Terminal"
+    "title": "Terminal",
+    "resize": "Drag to resize terminal",
+    "newTab": "New terminal tab",
+    "closeTab": "Close terminal tab",
+    "closePanel": "Hide terminal panel",
+    "tabTitle": "Terminal {{index}}"
   }
 }

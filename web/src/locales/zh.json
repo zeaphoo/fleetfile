@@ -237,7 +237,19 @@
     "failed": "操作失败"
   },
   "rightpanel": {
-    "placeholder": "文件信息与预览\n（规划中）"
+    "title": "信息与预览",
+    "close": "关闭信息面板",
+    "resize": "拖动调整面板宽度",
+    "folder": "当前目录",
+    "items": "{{count}} 个项目",
+    "selectHint": "选择文件以查看预览和详细信息",
+    "multi": "已选择 {{count}} 个项目",
+    "multiHint": "选择单个文件查看预览和详细信息",
+    "unsupported": "此文件类型暂不支持面板预览",
+    "textTooLarge": "文件较大，按空格打开快速预览",
+    "openPreview": "打开预览",
+    "properties": "属性",
+    "directory": "文件夹"
   },
   "dateGroup": {
     "today": "今天",
@@ -249,6 +261,11 @@
     "older": "更早"
   },
   "terminal": {
-    "title": "终端"
+    "title": "终端",
+    "resize": "拖动调整终端高度",
+    "newTab": "新建终端标签",
+    "closeTab": "关闭终端标签",
+    "closePanel": "隐藏终端面板",
+    "tabTitle": "终端 {{index}}"
   }
 }

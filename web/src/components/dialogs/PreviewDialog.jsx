@@ -10,6 +10,10 @@ import { useDialogStore } from "@/store/dialog-store";
 import { api, errMsg } from "@/lib/api";
 
 const TEXT_TYPES = ["text", "code", "file"];
+// Syntax highlighting is expensive; large files fall back to plain text so the
+// dialog opens as fast as Quick Look while highlighting finishes later.
+const HIGHLIGHT_LIMIT = 120_000;
+const AUTO_HIGHLIGHT_LIMIT = 50_000;
 
 const EXT_LANG = {
   js: "javascript", mjs: "javascript", cjs: "javascript", jsx: "javascript",
@@ -25,17 +29,14 @@ const EXT_LANG = {
 };
 
 function highlight(code, lang) {
-  try {
-    // dynamic import keeps the hljs bundle lazy
-    return import("highlight.js/lib/common").then((hljs) => {
-      if (lang && hljs.default.getLanguage(lang)) {
-        return hljs.default.highlight(code, { language: lang }).value;
-      }
-      return hljs.default.highlightAuto(code).value;
-    });
-  } catch {
-    return Promise.resolve(null);
-  }
+  // dynamic import keeps the hljs bundle lazy
+  return import("highlight.js/lib/common").then((hljs) => {
+    if (lang && hljs.default.getLanguage(lang)) {
+      return hljs.default.highlight(code, { language: lang }).value;
+    }
+    if (code.length > AUTO_HIGHLIGHT_LIMIT) return null;
+    return hljs.default.highlightAuto(code).value;
+  }).catch(() => null);
 }
 
 export function PreviewDialog({ entry }) {
@@ -45,6 +46,7 @@ export function PreviewDialog({ entry }) {
   const [truncated, setTruncated] = useState(false);
   const [error, setError] = useState(null);
   const [html, setHtml] = useState(null);
+  const [loading, setLoading] = useState(false);
 
   const isImage = entry.file_type === "image";
   const isVideo = entry.file_type === "video";
@@ -61,24 +63,50 @@ export function PreviewDialog({ entry }) {
   }, [entry.name]);
 
   useEffect(() => {
+    setText(null);
+    setHtml(null);
+    setTruncated(false);
+    setError(null);
+    setLoading(isText);
     if (!isText) return;
     let cancelled = false;
+    let idleId = null;
     api
       .readTextFile(entry.path)
-      .then(async (r) => {
+      .then((r) => {
         if (cancelled) return;
         setText(r.content);
         setTruncated(r.truncated);
-        const h = await highlight(r.content, lang);
-        if (!cancelled) setHtml(h);
+        setLoading(false);
+        if (!r.content || r.content.length > HIGHLIGHT_LIMIT) return;
+        const run = () => {
+          highlight(r.content, lang).then((h) => {
+            if (!cancelled && h != null) setHtml(h);
+          });
+        };
+        // Let the plain text paint first; highlight is progressive enhancement.
+        if (typeof requestIdleCallback === "function") {
+          idleId = requestIdleCallback(run, { timeout: 600 });
+        } else {
+          idleId = setTimeout(run, 0);
+        }
       })
-      .catch((e) => !cancelled && setError(errMsg(e)));
+      .catch((e) => {
+        if (cancelled) return;
+        setLoading(false);
+        setError(errMsg(e));
+      });
     return () => {
       cancelled = true;
+      if (idleId != null) {
+        if (typeof cancelIdleCallback === "function") cancelIdleCallback(idleId);
+        else clearTimeout(idleId);
+      }
     };
   }, [entry.path, isText, lang]);
 
   useEffect(() => {
+    setOffice(null);
     if (!isOffice) return;
     let cancelled = false;
     api
@@ -94,16 +122,19 @@ export function PreviewDialog({ entry }) {
 
   return (
     <Dialog open onOpenChange={() => close()}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent className="max-w-[calc(100vw-2rem)] sm:max-w-[min(1100px,calc(100vw-4rem))]">
         <DialogHeader>
-          <DialogTitle className="truncate text-base">{entry.name}</DialogTitle>
+          <DialogTitle className="truncate pr-8 text-base">{entry.name}</DialogTitle>
         </DialogHeader>
-        <div className="max-h-[70vh] overflow-auto">
+        <div className="max-h-[78vh] overflow-auto">
+          {loading && (
+            <p className="p-4 text-sm text-muted-foreground">{t("common.loading")}</p>
+          )}
           {error && <p className="p-4 text-sm text-destructive">{error}</p>}
           {isImage && (
-            <img src={asset} alt={entry.name} className="mx-auto max-h-[65vh] object-contain" />
+            <img src={asset} alt={entry.name} className="mx-auto max-h-[72vh] object-contain" />
           )}
-          {isVideo && <video src={asset} controls className="mx-auto max-h-[65vh]" />}
+          {isVideo && <video src={asset} controls className="mx-auto max-h-[72vh]" />}
           {isPdf && (
             <iframe
               src={asset}

@@ -16,6 +16,7 @@ import {
   Image,
   LayoutGrid,
   List,
+  PanelRight,
   Pencil,
   RefreshCw,
   Rows2,
@@ -193,7 +194,12 @@ function Breadcrumb({ tab }) {
   );
 }
 
-export function NavBar({ onToggleTerminal }) {
+export function NavBar({
+  terminalOpen,
+  onToggleTerminal,
+  rightPanelOpen,
+  onToggleRightPanel,
+}) {
   const { t } = useTranslation();
   const store = useFileStore();
   const showHidden = useSettingsStore((s) => s.showHidden);
@@ -355,13 +361,27 @@ export function NavBar({ onToggleTerminal }) {
           </Button>
 
           <Button
-            variant="ghost"
+            variant={terminalOpen ? "secondary" : "ghost"}
             size="icon"
             className="h-7 w-7 shrink-0"
             onClick={onToggleTerminal}
             title={t("nav.terminal")}
+            aria-label={t("nav.terminal")}
+            aria-pressed={!!terminalOpen}
           >
             <TerminalSquare className="h-4 w-4" />
+          </Button>
+
+          <Button
+            variant={rightPanelOpen ? "secondary" : "ghost"}
+            size="icon"
+            className="h-7 w-7 shrink-0"
+            onClick={onToggleRightPanel}
+            title={t("rightpanel.title")}
+            aria-label={t("rightpanel.title")}
+            aria-pressed={!!rightPanelOpen}
+          >
+            <PanelRight className="h-4 w-4" />
           </Button>
         </>
       )}

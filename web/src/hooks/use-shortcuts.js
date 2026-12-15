@@ -13,6 +13,8 @@ export function useShortcuts({ paletteOpen, setPaletteOpen, setQuickLook, quickL
 
   useEffect(() => {
     const onKeyDown = (e) => {
+      // Let the terminal own all of its keys (Ctrl+K, Escape, etc.).
+      if (e.target?.closest?.(".ff-terminal")) return;
       const tag = e.target?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || e.target?.isContentEditable) {
         // allow Ctrl+K / Escape to still work while typing in the palette
