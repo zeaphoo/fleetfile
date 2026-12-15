@@ -1,7 +1,7 @@
 {
   "name": "fleetfile",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scripts": {
     "dev:server": "cargo run -p fleetfile",
     "dev:web": "cd web && pnpm dev",

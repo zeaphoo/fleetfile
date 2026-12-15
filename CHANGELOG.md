@@ -5,7 +5,7 @@ All notable changes are documented here. Format follows
 [Semantic Versioning](https://semver.org/). Release tags are `v<version>`.
 English section first, 中文在后。
 
-## [Unreleased]
+## [0.2.0] - 2026-12-15
 
 ### English
 
@@ -35,6 +35,19 @@ foreground app: its window is the whole app.
   (always visible, content scrolls above it). Theme has a Light / Dark / Follow
   system menu, language can be switched between 中文 and English without opening
   the settings dialog, and the previous toolbar theme button is gone.
+- Redesigned breadcrumb path bar: no duplicate slash, truncated segments with
+  full-path tooltips, a visible edit button plus `Ctrl/Cmd+L`, Enter to commit and
+  Escape to cancel without navigating.
+- Hidden-file filter toggle in the toolbar (persisted in settings, defaults to
+  hiding dotfiles) applied consistently across all seven views, status counts,
+  keyboard navigation, select-all and Quick Look cycling.
+- xterm.js terminal with proper ANSI colors, cursor/selection/paste handling,
+  FitAddon + ResizeObserver PTY resizing, theme support, multi-tab shells and a
+  drag-resizable panel height that persists; the toolbar button now hides/shows
+  the panel without killing running shells.
+- Collapsible right-hand info & preview panel with adjustable width, following
+  the active pane/tab selection: folder summary, multi-selection summary, media
+  and progressive text previews, file metadata, and open preview/properties actions.
 
 #### Fixed
 
@@ -62,6 +75,15 @@ foreground app: its window is the whole app.
   renders a close button that does nothing (with two panes it now collapses the
   pane); `Ctrl/Cmd+W` and `Ctrl/Cmd+T` close/open tabs. "Home" is “主目录”, not
   “主页”.
+- The file preview dialog is now much larger (responsive up to 1100px) and opens
+  fast: plain text renders immediately, syntax highlighting is deferred to idle
+  time and skipped for very large files instead of running `highlightAuto` on
+  the whole file.
+- The right panel was moved below the toolbar alongside the file and terminal
+  area, its header matches the tab bar height, and its empty placeholder column
+  is gone (closed by default).
+- Terminal keyboard input no longer triggers global file-manager shortcuts such
+  as `Ctrl+K` or `Escape`.
 
 ---
 
@@ -86,6 +108,16 @@ foreground app: its window is the whole app.
 - 主题、语言、设置收到侧栏底部一行图标里（常驻可见，内容区在其上方滚动）：
   主题菜单支持浅色 / 深色 / 跟随系统，语言可在中文与 English 之间直接切换，
   不必再开设置对话框；顶部工具栏原来的主题按钮已移除。
+- 重新设计面包屑路径栏：修复重复斜杠，路径片段截断并带完整路径提示，增加可见的
+  编辑按钮与 `Ctrl/Cmd+L`，Enter 提交、Esc 取消且不误导航。
+- 工具栏新增隐藏文件过滤开关（持久化到设置，默认隐藏 dotfile），统一作用于全部
+  七种视图、状态栏计数、键盘导航、全选与 Quick Look 切换。
+- 终端升级为 xterm.js：完整 ANSI 颜色、光标/选区/粘贴处理，FitAddon +
+  ResizeObserver 同步 PTY 尺寸，支持主题，多标签独立 shell，面板高度可拖动调整并
+  记忆；工具栏按钮改为显示/隐藏面板，不再销毁运行中的 shell。
+- 右侧新增可折叠的信息与预览面板，宽度可拖动调整，内容跟随当前活跃分栏/标签页的
+  选择：目录摘要、多选摘要、媒体与渐进式文本预览、文件元数据，以及打开预览/属性
+  操作。
 
 #### 修复
 
@@ -104,6 +136,12 @@ foreground app: its window is the whole app.
   撞号），激活分栏改为在 pointer-down 时设置，早于子元素的事件处理。
 - 视图切换器只显示一个图标；最后一个标签不再显示点了没反应的关闭按钮（双分栏时
   关闭会收起该分栏），并补上 `Ctrl/Cmd+W`、`Ctrl/Cmd+T`；“Home”文案改为「主目录」。
+- 文件预览对话框改为更大尺寸（响应式最大 1100px）并显著加快：文本到达即先显示纯
+  文本，语法高亮延后到空闲时执行，超大文件跳过高亮，不再对整个文件调用
+  `highlightAuto`。
+- 右侧面板移到工具栏下方的文件与终端区域旁，标题栏高度与标签栏一致，并移除原有的
+  空白占位栏（默认关闭）。
+- 终端获得焦点时，`Ctrl+K`、`Escape` 等全局文件管理器快捷键不再抢占终端按键。
 
 ---
 

@@ -1,6 +1,6 @@
 {
   "name": "fleetfile-xapp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Legacy Electron shell for FleetFile (kept for comparison; the Tauri shell lives in app/)",
   "main": "main.js",

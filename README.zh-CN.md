@@ -10,7 +10,7 @@ Rust 内核 · React 界面 · Tauri 桌面壳 · 单个二进制，不依赖外
 [English](README.md) | [中文](README.zh-CN.md)
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
-![Version](https://img.shields.io/badge/version-0.1.0-orange.svg)
+![Version](https://img.shields.io/badge/version-0.2.0-orange.svg)
 ![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Web-informational)
 ![Mobile](https://img.shields.io/badge/mobile-%E8%A7%84%E5%88%92%E4%B8%AD-lightgrey)
 ![Core](https://img.shields.io/badge/core-Rust-dea584?logo=rust&logoColor=white)
