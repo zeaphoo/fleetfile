@@ -12,16 +12,13 @@ import {
   Image,
   LayoutGrid,
   List,
-  Moon,
   RefreshCw,
   Rows2,
   TerminalSquare,
   Search,
-  Sun,
   X,
 } from "lucide-react";
 import { useFileStore } from "@/store/file-store";
-import { useSettingsStore } from "@/store/settings-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -34,7 +31,8 @@ import {
 
 /**
  * Content-area toolbar: navigation (back/forward/up + editable breadcrumb)
- * plus view / sort / group-by-date / filter / refresh / theme controls.
+ * plus view / sort / group-by-date / filter / refresh / terminal controls.
+ * Theme, language and settings live in the sidebar footer.
  */
 function Breadcrumb({ tab }) {
   const { t } = useTranslation();
@@ -116,7 +114,6 @@ function Breadcrumb({ tab }) {
 export function NavBar({ onToggleTerminal }) {
   const { t } = useTranslation();
   const store = useFileStore();
-  const settings = useSettingsStore();
   const tab = store.activeTab();
   if (!tab) return null;
 
@@ -269,22 +266,6 @@ export function NavBar({ onToggleTerminal }) {
             title={t("nav.terminal")}
           >
             <TerminalSquare className="h-4 w-4" />
-          </Button>
-
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7 shrink-0"
-            onClick={() =>
-              settings.setTheme(settings.theme === "dark" ? "light" : "dark")
-            }
-            title={t("nav.theme")}
-          >
-            {settings.theme === "dark" ? (
-              <Sun className="h-4 w-4" />
-            ) : (
-              <Moon className="h-4 w-4" />
-            )}
           </Button>
         </>
       )}
