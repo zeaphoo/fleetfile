@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronRight, Folder } from "lucide-react";
 import { useFileStore } from "@/store/file-store";
+import { useSettingsStore } from "@/store/settings-store";
 import { useDialogStore } from "@/store/dialog-store";
 import { useFileActions } from "@/hooks/use-file-actions";
 import { ExplorerContextMenu } from "@/components/ExplorerContextMenu";
@@ -10,6 +11,7 @@ import { formatSize, formatDate } from "@/lib/file-utils";
 import { sortFiles } from "@/lib/sort-files";
 import { folderColorHex } from "@/lib/folder-colors";
 import { api } from "@/lib/api";
+import { filterEntries } from "@/lib/visible-entries";
 
 /**
  * Column View — macOS Finder style
@@ -94,6 +96,7 @@ export const ColumnView = ({ tab }) => {
   const { t } = useTranslation();
   const actions = useFileActions(tab.id);
   const folderColors = useFileStore((s) => s.folderColors);
+  const showHidden = useSettingsStore((s) => s.showHidden);
 
   // Each column represents a directory level. Start with the current directory.
   const [columns, setColumns] = useState([
@@ -170,7 +173,7 @@ export const ColumnView = ({ tab }) => {
           <Column
             key={col.path}
             path={col.path}
-            entries={col.entries}
+            entries={filterEntries(col.entries, "", { showHidden })}
             selectedEntry={col.selected}
             onSelect={(entry) => handleSelect(entry, i)}
             onNavigate={handleNavigate}

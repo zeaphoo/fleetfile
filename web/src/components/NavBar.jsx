@@ -8,6 +8,8 @@ import {
   CalendarDays,
   ChevronRight,
   Columns3,
+  Eye,
+  EyeOff,
   FileText,
   FolderTree,
   HardDrive,
@@ -22,6 +24,7 @@ import {
   X,
 } from "lucide-react";
 import { useFileStore } from "@/store/file-store";
+import { useSettingsStore } from "@/store/settings-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -193,6 +196,8 @@ function Breadcrumb({ tab }) {
 export function NavBar({ onToggleTerminal }) {
   const { t } = useTranslation();
   const store = useFileStore();
+  const showHidden = useSettingsStore((s) => s.showHidden);
+  const toggleShowHidden = useSettingsStore((s) => s.toggleShowHidden);
   const tab = store.activeTab();
   if (!tab) return null;
 
@@ -236,7 +241,7 @@ export function NavBar({ onToggleTerminal }) {
       {tab.page === "explorer" && (
         <>
           <Select value={tab.viewMode} onValueChange={(v) => store.setViewMode(v)}>
-            <SelectTrigger className="h-7 w-28 shrink-0 text-xs">
+            <SelectTrigger className="h-7 w-36 shrink-0 text-xs">
               {/* 图标由选中项的 SelectItem 内容自动镜像，这里不要再加，否则会重复 */}
               <SelectValue />
             </SelectTrigger>
@@ -307,6 +312,18 @@ export function NavBar({ onToggleTerminal }) {
             onClick={() => store.toggleGroupByDate()}
           >
             <CalendarDays className="h-4 w-4" />
+          </Button>
+
+          <Button
+            variant={showHidden ? "secondary" : "ghost"}
+            size="icon"
+            className="h-7 w-7 shrink-0"
+            title={t(showHidden ? "nav.hideHidden" : "nav.showHidden")}
+            aria-label={t(showHidden ? "nav.hideHidden" : "nav.showHidden")}
+            aria-pressed={!!showHidden}
+            onClick={toggleShowHidden}
+          >
+            {showHidden ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
           </Button>
 
           <div className="relative w-40 shrink-0">

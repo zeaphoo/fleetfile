@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, errMsg } from "@/lib/api";
 import { useFileStore } from "@/store/file-store";
+import { useSettingsStore } from "@/store/settings-store";
 import { formatSize } from "@/lib/file-utils";
+import { filterEntries } from "@/lib/visible-entries";
 
 const TEXT_TYPES = ["text", "code", "file"];
 
@@ -66,9 +68,12 @@ export function QuickLookOverlay({ file, onClose }) {
       const s = useFileStore.getState();
       const tab = s.activeTab();
       if (!tab?.entries?.length) return;
-      const idx = tab.entries.findIndex((x) => x.path === file.path);
-      const next = (idx + dir + tab.entries.length) % tab.entries.length;
-      s.selectIndex(next);
+      const showHidden = useSettingsStore.getState().showHidden;
+      const entries = filterEntries(tab.entries, tab.filter, { showHidden });
+      if (!entries.length) return;
+      const idx = entries.findIndex((x) => x.path === file.path);
+      const next = (idx + dir + entries.length) % entries.length;
+      s.select(entries[next], {}, tab.id);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

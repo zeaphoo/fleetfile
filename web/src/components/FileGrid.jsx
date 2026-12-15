@@ -2,6 +2,7 @@ import { useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useFileStore } from "@/store/file-store";
+import { useSettingsStore } from "@/store/settings-store";
 import { useClipboardStore } from "@/store/clipboard-store";
 import { useDialogStore } from "@/store/dialog-store";
 import { useFileActions } from "@/hooks/use-file-actions";
@@ -11,20 +12,12 @@ import { FileIcon } from "@/components/FileIcon";
 import { FileThumbnail } from "@/components/FileThumbnail";
 import { formatSize } from "@/lib/file-utils";
 import { sortFiles, groupFilesByDate } from "@/lib/sort-files";
+import { filterEntries } from "@/lib/visible-entries";
 import { folderColorHex } from "@/lib/folder-colors";
 import { setDrag, getDrag, clearDrag } from "@/lib/drag-state";
 import { executePaste } from "@/lib/paste";
 import { api, normalizePath } from "@/lib/api";
 
-function filterEntries(entries, q) {
-  const query = (q || "").trim().toLowerCase();
-  if (!query) return entries;
-  return entries.filter(
-    (e) =>
-      e.name.toLowerCase().includes(query) ||
-      (e.file_type || "").toLowerCase().includes(query),
-  );
-}
 
 function isInsideOrSame(path, dir) {
   const p = normalizePath(path);
@@ -124,10 +117,11 @@ function GridContent({ tab, actions }) {
   const clipFiles = useClipboardStore((s) => s.files);
   const clipOp = useClipboardStore((s) => s.operation);
   const folderColors = useFileStore((s) => s.folderColors);
+  const showHidden = useSettingsStore((s) => s.showHidden);
 
   const visible = useMemo(
-    () => sortFiles(filterEntries(tab.entries, tab.filter), tab.sortBy, tab.sortOrder),
-    [tab.entries, tab.filter, tab.sortBy, tab.sortOrder],
+    () => sortFiles(filterEntries(tab.entries, tab.filter, { showHidden }), tab.sortBy, tab.sortOrder),
+    [tab.entries, tab.filter, tab.sortBy, tab.sortOrder, showHidden],
   );
 
   if (tab.error) {
@@ -195,10 +189,11 @@ export function FileGrid({ tab }) {
   const actions = useFileActions(tab.id);
   const gridRef = useRef(null);
   const { selection, entries: allEntries } = tab;
+  const showHidden = useSettingsStore((s) => s.showHidden);
 
   const visible = useMemo(
-    () => sortFiles(filterEntries(allEntries, tab.filter), tab.sortBy, tab.sortOrder),
-    [allEntries, tab.filter, tab.sortBy, tab.sortOrder],
+    () => sortFiles(filterEntries(allEntries, tab.filter, { showHidden }), tab.sortBy, tab.sortOrder),
+    [allEntries, tab.filter, tab.sortBy, tab.sortOrder, showHidden],
   );
 
   useGridKeyboardNav({

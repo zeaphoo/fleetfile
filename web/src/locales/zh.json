@@ -40,6 +40,8 @@
     "byDate": "按修改时间",
     "byType": "按类型",
     "groupByDate": "按日期分组",
+    "showHidden": "显示隐藏文件",
+    "hideHidden": "隐藏隐藏文件",
     "filter": "过滤文件名…",
     "newTab": "新建标签",
     "splitPane": "分栏（并排浏览）",

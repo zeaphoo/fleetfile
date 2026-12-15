@@ -2,12 +2,14 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronRight, Loader2 } from "lucide-react";
 import { useFileStore } from "@/store/file-store";
+import { useSettingsStore } from "@/store/settings-store";
 import { useFileActions } from "@/hooks/use-file-actions";
 import { ExplorerContextMenu } from "@/components/ExplorerContextMenu";
 import { FileIcon } from "@/components/FileIcon";
 import { folderColorHex } from "@/lib/folder-colors";
 import { setDrag, clearDrag } from "@/lib/drag-state";
 import { api } from "@/lib/api";
+import { filterEntries } from "@/lib/visible-entries";
 
 /**
  * Tree view — recursive expandable directory tree.
@@ -91,6 +93,7 @@ function TreeRow({
 export function TreeView({ tab }) {
   const { t } = useTranslation();
   const actions = useFileActions(tab.id);
+  const showHidden = useSettingsStore((s) => s.showHidden);
 
   /** expandedFolders: Set<path>; folderContents: Map<path, Entry[]> */
   const [expanded, setExpanded] = useState(() => new Set());
@@ -150,17 +153,11 @@ export function TreeView({ tab }) {
       return a.name.toLowerCase().localeCompare(b.name.toLowerCase());
     };
     list.sort(dirsFirst);
-    if (tab.filter) {
-      const q = tab.filter.trim().toLowerCase();
-      return list.filter(
-        (e) => e.name.toLowerCase().includes(q) || (e.file_type || "").includes(q),
-      );
-    }
-    return list;
-  }, [tab.entries, tab.filter]);
+    return filterEntries(list, tab.filter, { showHidden });
+  }, [tab.entries, tab.filter, showHidden]);
 
-  const renderChildren = (list, depth) =>
-    [...list]
+  const renderChildren = (list, depth, applyFilter = false) =>
+    [...(applyFilter ? filterEntries(list, tab.filter, { showHidden }) : list)]
       .sort((a, b) => {
         if (a.is_dir !== b.is_dir) return a.is_dir ? -1 : 1;
         return a.name.toLowerCase().localeCompare(b.name.toLowerCase());
@@ -185,7 +182,7 @@ export function TreeView({ tab }) {
             />
             {isExpanded &&
               (childList ? (
-                <div role="group">{renderChildren(childList, depth + 1)}</div>
+                <div role="group">{renderChildren(childList, depth + 1, true)}</div>
               ) : (
                 <div
                   className="flex items-center gap-1 py-0.5 text-xs text-muted-foreground"

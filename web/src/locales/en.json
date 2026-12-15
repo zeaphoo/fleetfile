@@ -40,6 +40,8 @@
     "byDate": "By modified",
     "byType": "By type",
     "groupByDate": "Group by date",
+    "showHidden": "Show hidden files",
+    "hideHidden": "Hide hidden files",
     "filter": "Filter file names…",
     "newTab": "New tab",
     "splitPane": "Split pane",

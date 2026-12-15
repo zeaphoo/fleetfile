@@ -39,7 +39,10 @@ export function useGridKeyboardNav({
           // extend selection toward the new index
           select?.(list[next], { shift: true });
         } else {
-          selectIndex?.(next);
+          // Select the actual entry: visible indices may differ from tab.entries
+          // when a filter or the hidden-file toggle is active.
+          if (select) select(list[next]);
+          else selectIndex?.(next);
         }
         const el = containerRef?.current?.querySelector(
           `[data-file-index="${next}"]`,

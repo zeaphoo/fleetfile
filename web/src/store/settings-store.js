@@ -34,6 +34,7 @@ const DEFAULTS = {
   folderIconColor: "amber", // one of FOLDER_ICON_COLORS
   defaultView: "grid", // 'grid' | 'list'
   defaultSort: "name",
+  showHidden: false,
   restoreSession: true,
 };
 
@@ -119,6 +120,19 @@ export const useSettingsStore = create((set, get) => ({
     } catch {
       /* noop */
     }
+  },
+
+  setShowHidden(v) {
+    set({ showHidden: !!v });
+    try {
+      localStorage.setItem(KEY, JSON.stringify(get()));
+    } catch {
+      /* noop */
+    }
+  },
+
+  toggleShowHidden() {
+    get().setShowHidden(!get().showHidden);
   },
 
   setRestoreSession(v) {

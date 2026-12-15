@@ -2,6 +2,8 @@ import { create } from "zustand";
 import { api, errMsg } from "@/lib/api";
 import { syncWatches } from "@/lib/ws";
 import { usePlacesStore } from "@/store/places-store";
+import { useSettingsStore } from "@/store/settings-store";
+import { filterEntries } from "@/lib/visible-entries";
 import { uid, claimUniqueIds } from "@/store/ids";
 
 const SESSION_KEY = "fleetfile:session";
@@ -441,7 +443,12 @@ export const useFileStore = create((set, get) => {
     selectAll(tabId) {
       const tab = resolveTab(tabId);
       if (!tab) return;
-      set((s) => patchTab(s, tab.id, { selection: [...tab.entries] }));
+      const showHidden = useSettingsStore.getState().showHidden;
+      set((s) =>
+        patchTab(s, tab.id, {
+          selection: filterEntries(tab.entries, "", { showHidden }),
+        }),
+      );
     },
 
     clearSelection(tabId) {
