@@ -39,7 +39,6 @@
     "byType": "按类型",
     "groupByDate": "按日期分组",
     "filter": "过滤文件名…",
-    "theme": "切换主题",
     "newTab": "新建标签",
     "splitPane": "分栏（并排浏览）",
     "closePane": "关闭此分栏",
@@ -209,7 +208,8 @@
     "list": "列表",
     "defaultSort": "默认排序",
     "restoreSession": "启动时恢复上次会话",
-    "general": "通用"
+    "general": "通用",
+    "system": "跟随系统"
   },
   "undo": {
     "delete": "撤销删除",

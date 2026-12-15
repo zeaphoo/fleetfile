@@ -39,7 +39,6 @@
     "byType": "By type",
     "groupByDate": "Group by date",
     "filter": "Filter file names…",
-    "theme": "Toggle theme",
     "newTab": "New tab",
     "splitPane": "Split pane",
     "closePane": "Close pane",
@@ -209,7 +208,8 @@
     "list": "List",
     "defaultSort": "Default sort",
     "restoreSession": "Restore last session on startup",
-    "general": "General"
+    "general": "General",
+    "system": "Follow system"
   },
   "undo": {
     "delete": "Undo delete",

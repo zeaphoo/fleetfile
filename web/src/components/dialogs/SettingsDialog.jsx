@@ -56,6 +56,7 @@ export function SettingsDialog() {
               <SelectContent>
                 <SelectItem value="light">{t("settings.light")}</SelectItem>
                 <SelectItem value="dark">{t("settings.dark")}</SelectItem>
+                <SelectItem value="system">{t("settings.system")}</SelectItem>
               </SelectContent>
             </Select>
           </Field>

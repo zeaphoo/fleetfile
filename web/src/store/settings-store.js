@@ -29,7 +29,7 @@ export const folderIconHex = (id) =>
   (FOLDER_ICON_COLORS.find((c) => c.id === id) || FOLDER_ICON_COLORS[0]).hex;
 
 const DEFAULTS = {
-  theme: "light", // 'light' | 'dark'
+  theme: "light", // 'light' | 'dark' | 'system'
   language: "zh", // 'zh' | 'en'
   folderIconColor: "amber", // one of FOLDER_ICON_COLORS
   defaultView: "grid", // 'grid' | 'list'
@@ -37,8 +37,32 @@ const DEFAULTS = {
   restoreSession: true,
 };
 
+const systemPrefersDark = () =>
+  typeof window !== "undefined" &&
+  typeof window.matchMedia === "function" &&
+  window.matchMedia("(prefers-color-scheme: dark)").matches;
+
+/** Which of the two palettes a theme setting resolves to right now. */
+export function resolveTheme(theme) {
+  if (theme === "system") return systemPrefersDark() ? "dark" : "light";
+  return theme === "dark" ? "dark" : "light";
+}
+
 function applyTheme(theme) {
-  document.documentElement.classList.toggle("dark", theme === "dark");
+  document.documentElement.classList.toggle("dark", resolveTheme(theme) === "dark");
+}
+
+// Only bind the system-preference listener once, no matter how often init() runs.
+let systemThemeBound = false;
+function watchSystemTheme(getTheme) {
+  if (systemThemeBound || typeof window === "undefined") return;
+  if (typeof window.matchMedia !== "function") return;
+  systemThemeBound = true;
+  window
+    .matchMedia("(prefers-color-scheme: dark)")
+    .addEventListener("change", () => {
+      if (getTheme() === "system") applyTheme("system");
+    });
 }
 
 export const useSettingsStore = create((set, get) => ({
@@ -47,6 +71,7 @@ export const useSettingsStore = create((set, get) => ({
   init() {
     applyTheme(get().theme);
     setLanguage(get().language);
+    watchSystemTheme(() => get().theme);
   },
 
   setTheme(theme) {
