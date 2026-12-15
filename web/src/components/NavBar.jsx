@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ArrowDownWideNarrow,
@@ -6,12 +6,15 @@ import {
   ArrowRight,
   ArrowUp,
   CalendarDays,
+  ChevronRight,
   Columns3,
   FileText,
   FolderTree,
+  HardDrive,
   Image,
   LayoutGrid,
   List,
+  Pencil,
   RefreshCw,
   Rows2,
   TerminalSquare,
@@ -40,6 +43,28 @@ function Breadcrumb({ tab }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const inputRef = useRef(null);
+  const scrollRef = useRef(null);
+  const settledRef = useRef(false);
+
+  const startEditing = () => {
+    if (!tab?.cwd) return;
+    settledRef.current = false;
+    setDraft(tab.cwd);
+    setEditing(true);
+  };
+
+  const cancelEditing = () => {
+    settledRef.current = true;
+    setEditing(false);
+  };
+
+  const commit = () => {
+    if (settledRef.current) return;
+    settledRef.current = true;
+    const path = draft.trim();
+    setEditing(false);
+    if (path && path !== tab.cwd) navigate(path);
+  };
 
   useEffect(() => {
     if (editing) {
@@ -47,6 +72,31 @@ function Breadcrumb({ tab }) {
       inputRef.current?.select();
     }
   }, [editing]);
+
+  useEffect(() => {
+    if (!editing && scrollRef.current) {
+      scrollRef.current.scrollLeft = scrollRef.current.scrollWidth;
+    }
+  }, [tab?.cwd, editing]);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "l") return;
+      const target = e.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      e.preventDefault();
+      startEditing();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
 
   if (!tab?.cwd) return <div className="min-w-0 flex-1" />;
 
@@ -56,21 +106,15 @@ function Breadcrumb({ tab }) {
     acc += `/${part}`;
     segments.push({ name: part, path: acc });
   }
-
-  const commit = () => {
-    const path = draft.trim();
-    setEditing(false);
-    if (path) navigate(path);
-  };
+  const atRoot = segments.length === 0;
 
   return (
     <div
-      className="flex min-w-0 flex-1 items-center overflow-x-auto rounded-md border bg-background px-2 py-1 font-mono text-sm"
-      onDoubleClick={() => {
-        setDraft(tab.cwd);
-        setEditing(true);
+      className="flex h-7 min-w-0 flex-1 items-center rounded-md border bg-muted/20 pr-0.5 font-sans text-[13px] focus-within:ring-1 focus-within:ring-ring/50"
+      onDoubleClick={(e) => {
+        if (editing || e.target.closest("button")) return;
+        startEditing();
       }}
-      title={t("nav.editPath")}
     >
       {editing ? (
         <input
@@ -79,32 +123,67 @@ function Breadcrumb({ tab }) {
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter") commit();
-            if (e.key === "Escape") setEditing(false);
+            if (e.key === "Escape") {
+              e.stopPropagation();
+              cancelEditing();
+            }
           }}
           onBlur={commit}
-          className="w-full bg-transparent outline-none"
+          aria-label={t("nav.pathLabel")}
+          className="h-full w-full min-w-0 bg-transparent px-2 font-mono text-[13px] outline-none"
         />
       ) : (
         <>
-          <button
-            onClick={() => navigate("/")}
-            className="shrink-0 px-1 text-muted-foreground hover:text-foreground"
+          <nav
+            ref={scrollRef}
+            aria-label={t("nav.pathLabel")}
+            className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-1 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
-            /
+            <button
+              onClick={() => navigate("/")}
+              title={t("nav.root")}
+              aria-label={t("nav.root")}
+              aria-current={atRoot ? "page" : undefined}
+              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded transition-colors hover:bg-accent hover:text-foreground ${
+                atRoot
+                  ? "bg-accent font-medium text-foreground"
+                  : "text-muted-foreground"
+              }`}
+            >
+              <HardDrive className="h-3.5 w-3.5" />
+            </button>
+            {segments.map((seg) => {
+              const current = seg.path === tab.cwd;
+              return (
+                <Fragment key={seg.path}>
+                  <ChevronRight
+                    aria-hidden="true"
+                    className="h-3.5 w-3.5 shrink-0 text-muted-foreground/50"
+                  />
+                  <button
+                    onClick={() => navigate(seg.path)}
+                    title={seg.path}
+                    aria-current={current ? "page" : undefined}
+                    className={`flex h-6 max-w-48 shrink-0 items-center rounded px-1.5 transition-colors hover:bg-accent hover:text-foreground ${
+                      current
+                        ? "bg-accent font-medium text-foreground"
+                        : "text-muted-foreground"
+                    }`}
+                  >
+                    <span className="truncate">{seg.name}</span>
+                  </button>
+                </Fragment>
+              );
+            })}
+          </nav>
+          <button
+            onClick={startEditing}
+            title={t("nav.editPath")}
+            aria-label={t("nav.editPath")}
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          >
+            <Pencil className="h-3.5 w-3.5" />
           </button>
-          {segments.map((seg) => (
-            <span key={seg.path} className="flex shrink-0 items-center">
-              <span className="px-0.5 text-muted-foreground">/</span>
-              <button
-                onClick={() => navigate(seg.path)}
-                className={`rounded px-1 hover:bg-accent ${
-                  seg.path === tab.cwd ? "font-medium" : ""
-                }`}
-              >
-                {seg.name}
-              </button>
-            </span>
-          ))}
         </>
       )}
     </div>
