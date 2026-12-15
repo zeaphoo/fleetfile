@@ -29,6 +29,13 @@ foreground app: its window is the whole app.
 - Shell status, failure hints and buttons are localized (English / 简体中文)
   instead of being Chinese-only.
 
+#### Added
+
+- Theme, language and settings are one icon row at the bottom of the sidebar
+  (always visible, content scrolls above it). Theme has a Light / Dark / Follow
+  system menu, language can be switched between 中文 and English without opening
+  the settings dialog, and the previous toolbar theme button is gone.
+
 #### Fixed
 
 - Quitting with a running operation no longer kills it silently: the shell
@@ -73,6 +80,12 @@ foreground app: its window is the whole app.
 - 托盘图标与菜单、“开机自启动”、“关闭到托盘”全部下线（`desktop.toml` 升到
   schema 2，只保留 `port`）。托盘时代遗留的登录项会在启动时摘掉。
 - 外壳的状态、失败提示与按钮改为中英双语，不再只有中文。
+
+#### 新增
+
+- 主题、语言、设置收到侧栏底部一行图标里（常驻可见，内容区在其上方滚动）：
+  主题菜单支持浅色 / 深色 / 跟随系统，语言可在中文与 English 之间直接切换，
+  不必再开设置对话框；顶部工具栏原来的主题按钮已移除。
 
 #### 修复
 
